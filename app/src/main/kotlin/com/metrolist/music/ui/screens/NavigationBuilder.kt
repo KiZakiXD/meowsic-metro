@@ -50,6 +50,7 @@ import com.metrolist.music.ui.screens.settings.AppearanceSettings
 import com.metrolist.music.ui.screens.settings.BackupAndRestore
 import com.metrolist.music.ui.screens.settings.ContentSettings
 import com.metrolist.music.ui.screens.settings.DarkMode
+import com.metrolist.music.ui.screens.settings.FontScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettings
 import com.metrolist.music.ui.screens.settings.PrivacySettings
 import com.metrolist.music.ui.screens.settings.RomanizationSettings
@@ -394,6 +395,20 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/appearance/theme") {
         ThemeScreen(navController)
+    }
+
+    composable(
+        route = "settings/appearance/font?item={item}&group={group}",
+        arguments = listOf(
+            navArgument("item") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("group") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) { backStackEntry ->
+        FontScreen(
+            navController,
+            highlightItemId = backStackEntry.arguments?.getString("item"),
+            highlightGroupId = backStackEntry.arguments?.getString("group"),
+        )
     }
 
     composable(

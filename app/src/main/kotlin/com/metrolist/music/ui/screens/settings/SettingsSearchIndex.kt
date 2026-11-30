@@ -80,13 +80,20 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
     ),
     SettingsSearchItemDef(
         route = "settings/appearance",
+        itemId = "app_font_open",
+        groupAnchorId = "app_font",
+        titleRes = R.string.app_font,
+        groupRes = R.string.app_font,
+    ),
+    SettingsSearchItemDef(
+        route = "settings/appearance/font",
         itemId = "app_font_system",
         groupAnchorId = "app_font",
         titleRes = R.string.app_font_system,
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_google_sans",
         groupAnchorId = "app_font",
         titleRes = null,
@@ -94,7 +101,7 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_lato",
         groupAnchorId = "app_font",
         titleRes = null,
@@ -102,7 +109,7 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_roboto",
         groupAnchorId = "app_font",
         titleRes = null,
@@ -110,7 +117,7 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_comic_neue",
         groupAnchorId = "app_font",
         titleRes = null,
@@ -118,7 +125,7 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_atkinson_hyperlegible_next",
         groupAnchorId = "app_font",
         titleRes = null,
@@ -126,14 +133,14 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_import_custom",
         groupAnchorId = "app_font",
         titleRes = R.string.app_font_import_custom,
         groupRes = R.string.app_font,
     ),
     SettingsSearchItemDef(
-        route = "settings/appearance",
+        route = "settings/appearance/font",
         itemId = "app_font_reset",
         groupAnchorId = "app_font",
         titleRes = R.string.app_font_reset,
@@ -1109,7 +1116,7 @@ private fun settingsSearchIconRes(def: SettingsSearchItemDef): Int =
         "alarm_empty" -> R.drawable.bedtime
         "alarm_exact_permission", "alarm_battery_optimization" -> R.drawable.warning
         else -> when (def.route) {
-            "settings/appearance" -> R.drawable.palette
+            "settings/appearance", "settings/appearance/font" -> R.drawable.palette
             "settings/content" -> R.drawable.language
             "settings/player" -> R.drawable.play
             "settings/ai" -> R.drawable.translate
