@@ -5,28 +5,36 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -48,11 +57,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.music.LocalNavController
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.R
+import com.metrolist.music.eq.data.BuiltinEQPresets
 import com.metrolist.music.eq.data.SavedEQProfile
 import timber.log.Timber
 
 /**
- * EQ Screen - Manage and select EQ profiles
+ * EQ Screen - built-in presets with 10-band sliders + saved profiles.
+ * The sound engine is unchanged: presets are parametric bands applied
+ * through EqualizerService, exactly like the headphone profiles below.
  */
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -110,13 +122,15 @@ fun EqScreen(
         }
     }
 
-    val activeProfile = state.profiles.find { it.id == state.activeProfileId }
-
     EqScreenContent(
-        profiles = state.profiles,
-        activeProfileId = state.activeProfileId,
-        activeProfile = activeProfile,
+        state = state,
         onProfileSelected = { viewModel.selectProfile(it) },
+        onBandChange = { index, gain -> viewModel.updateBand(index, gain) },
+        onBandChangeFinished = { viewModel.persistLiveCustom() },
+        onPreampChange = { viewModel.updatePreamp(it) },
+        onPreampChangeFinished = { viewModel.persistLiveCustom() },
+        onReset = { viewModel.resetLive() },
+        onSavePreset = { viewModel.saveLiveAsPreset(it) },
         onNavigateBack = { navController.navigateUp() },
         showAddMenu = showAddMenu,
         onAddClicked = { showAddMenu = true },
@@ -172,10 +186,14 @@ fun EqScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EqScreenContent(
-    profiles: List<SavedEQProfile>,
-    activeProfileId: String?,
-    activeProfile: SavedEQProfile?,
+    state: EQState,
     onProfileSelected: (String?) -> Unit,
+    onBandChange: (Int, Double) -> Unit,
+    onBandChangeFinished: () -> Unit,
+    onPreampChange: (Double) -> Unit,
+    onPreampChangeFinished: () -> Unit,
+    onReset: () -> Unit,
+    onSavePreset: (String) -> Unit,
     onNavigateBack: () -> Unit,
     showAddMenu: Boolean,
     onAddClicked: () -> Unit,
@@ -184,6 +202,20 @@ private fun EqScreenContent(
     onImportClicked: () -> Unit,
     onDeleteProfile: (String) -> Unit
 ) {
+    var showSaveDialog by remember { mutableStateOf(false) }
+
+    val activeProfile = state.activeProfile()
+    val eqOn = activeProfile != null
+    val gains = state.currentGains()
+    // The graph shows the real response of the active profile; once the
+    // user drags a slider it shows the 10-band curve being played.
+    val graphBands = if (state.isCustomLive) {
+        BuiltinEQPresets.bandsFromGains(gains)
+    } else {
+        activeProfile?.bands ?: emptyList()
+    }
+    val graphPreamp = if (state.isCustomLive) state.livePreamp else activeProfile?.preamp ?: 0.0
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -234,7 +266,6 @@ private fun EqScreenContent(
             )
         }
     ) { paddingValues ->
-        // Profile list
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,30 +273,188 @@ private fun EqScreenContent(
             contentPadding = PaddingValues(bottom = LocalPlayerAwareWindowInsets.current
                 .asPaddingValues().calculateBottomPadding())
         ) {
+            // Subtitle
+            item {
+                Text(
+                    text = stringResource(R.string.eq_preset_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
+            // Preset chips: Off + built-ins + Custom (once sliders are dragged)
+            item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    item {
+                        FilterChip(
+                            selected = state.activeProfileId == null,
+                            onClick = { onProfileSelected(null) },
+                            label = { Text(stringResource(R.string.eq_off)) },
+                        )
+                    }
+                    items(state.builtinPresets) { preset ->
+                        FilterChip(
+                            selected = state.activeProfileId == preset.id && !state.isCustomLive,
+                            onClick = { onProfileSelected(preset.id) },
+                            label = { Text(preset.name) },
+                        )
+                    }
+                    if (state.isCustomLive) {
+                        item {
+                            FilterChip(
+                                selected = true,
+                                onClick = onBandChangeFinished,
+                                label = { Text(stringResource(R.string.eq_custom)) },
+                            )
+                        }
+                    }
+                }
+            }
+
             // Frequency response graph
             item {
                 EqFrequencyResponseGraph(
-                    bands = activeProfile?.bands ?: emptyList(),
-                    preamp = activeProfile?.preamp ?: 0.0
+                    bands = graphBands,
+                    preamp = graphPreamp
                 )
             }
 
-            // "No Equalization" option (always first)
+            // Hint
             item {
-                NoEqualizationItem(
-                    isSelected = activeProfileId == null,
-                    onSelected = { onProfileSelected(null) }
+                Text(
+                    text = stringResource(R.string.eq_adjust_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
 
-            // Custom profiles only
-            val customProfiles = profiles.filter { it.isCustom }
+            // 10 vertical band sliders
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    gains.forEachIndexed { index, gain ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = formatDb(gain),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (gain == 0.0) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            )
+                            Box(
+                                modifier = Modifier.size(width = 40.dp, height = 200.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Slider(
+                                    value = gain.toFloat(),
+                                    onValueChange = { onBandChange(index, it.toDouble()) },
+                                    onValueChangeFinished = onBandChangeFinished,
+                                    valueRange = BuiltinEQPresets.MIN_GAIN_DB.toFloat()..BuiltinEQPresets.MAX_GAIN_DB.toFloat(),
+                                    steps = 47,
+                                    enabled = eqOn,
+                                    modifier = Modifier
+                                        .rotate(-90f)
+                                        .width(200.dp),
+                                )
+                            }
+                            Text(
+                                text = formatFreq(BuiltinEQPresets.FREQUENCIES[index]),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Preamp
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.eq_preamp),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = formatDb(state.livePreamp) + " dB",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    Slider(
+                        value = state.livePreamp.toFloat(),
+                        onValueChange = { onPreampChange(it.toDouble()) },
+                        onValueChangeFinished = onPreampChangeFinished,
+                        valueRange = BuiltinEQPresets.MIN_PREAMP_DB.toFloat()..BuiltinEQPresets.MAX_PREAMP_DB.toFloat(),
+                        steps = 47,
+                        enabled = eqOn,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            // Reset + Save as preset
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onReset,
+                        enabled = state.isCustomLive,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.eq_reset))
+                    }
+                    Button(
+                        onClick = { showSaveDialog = true },
+                        enabled = eqOn,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.eq_save_as_preset))
+                    }
+                }
+            }
+
+            // Saved profiles (slider presets + imported headphone profiles)
+            item {
+                Text(
+                    text = stringResource(R.string.eq_saved_profiles),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                )
+            }
+
+            val customProfiles = state.profiles
 
             if (customProfiles.isNotEmpty()) {
                 items(customProfiles) { profile ->
                     EQProfileItem(
                         profile = profile,
-                        isSelected = activeProfileId == profile.id,
+                        isSelected = state.activeProfileId == profile.id,
                         onSelected = { onProfileSelected(profile.id) },
                         onDelete = { onDeleteProfile(profile.id) }
                     )
@@ -306,33 +495,64 @@ private fun EqScreenContent(
             }
         }
     }
+
+    if (showSaveDialog) {
+        SavePresetDialog(
+            onDismiss = { showSaveDialog = false },
+            onSave = { onSavePreset(it) },
+        )
+    }
+}
+
+private fun formatDb(gain: Double): String {
+    val text = if (gain == gain.toLong().toDouble()) {
+        gain.toInt().toString()
+    } else {
+        gain.toString()
+    }
+    return if (gain > 0) "+$text" else text
+}
+
+private fun formatFreq(freq: Double): String =
+    if (freq >= 1000) "${(freq / 1000).toInt()}k" else freq.toInt().toString()
+
+@Composable
+private fun SavePresetDialog(
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.eq_save_as_preset)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.eq_preset_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(name)
+                    onDismiss()
+                }
+            ) {
+                Text(stringResource(R.string.eq_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 // --- HELPER COMPOSABLES ---
-
-@Composable
-private fun NoEqualizationItem(
-    isSelected: Boolean,
-    onSelected: () -> Unit
-) {
-    ListItem(
-        content = {
-            Text(
-                stringResource(R.string.eq_disabled),
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-            )
-        },
-        leadingContent = {
-            RadioButton(
-                selected = isSelected,
-                onClick = onSelected
-            )
-        },
-        modifier = Modifier
-            .clickable(onClick = onSelected)
-            .padding(horizontal = 8.dp) // align with design
-    )
-}
 
 @Composable
 private fun EQProfileItem(

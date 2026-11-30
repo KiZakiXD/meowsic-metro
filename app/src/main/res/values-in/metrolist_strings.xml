@@ -343,6 +343,16 @@
     <string name="no_profiles">Tidak ada profil ekualiser</string>
     <string name="import_profile">Impor profil</string>
     <string name="eq_disabled">Dinonaktifkan</string>
+    <string name="eq_off">Mati</string>
+    <string name="eq_custom">Kustom</string>
+    <string name="eq_preamp">Preamp</string>
+    <string name="eq_reset">Reset</string>
+    <string name="eq_save">Simpan</string>
+    <string name="eq_save_as_preset">Simpan sebagai preset</string>
+    <string name="eq_preset_name">Nama preset</string>
+    <string name="eq_saved_profiles">Profil tersimpan</string>
+    <string name="eq_adjust_hint">Geser buat atur sendiri — preset berubah jadi Kustom</string>
+    <string name="eq_preset_subtitle">Preset bawaan • 10 band • ±12 dB</string>
     <plurals name="band_count">
         <item quantity="other">%d pita frekuensi</item>
     </plurals>

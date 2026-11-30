@@ -64,6 +64,28 @@ class EQProfileRepository @Inject constructor(
 
     init {
         loadProfiles()
+        seedBuiltinPresets()
+    }
+
+    /**
+     * Built-in genre presets live in the same store as the user's profiles,
+     * so selection, persistence and the MusicService restore path all work
+     * unchanged. Seeded once; never overwrites existing profiles.
+     */
+    private fun seedBuiltinPresets() {
+        val existingIds = _profiles.value.map { it.id }.toSet()
+        val missing = BuiltinEQPresets.PRESETS
+            .map { it.toProfile() }
+            .filter { it.id !in existingIds }
+        if (missing.isEmpty()) return
+        val updated = _profiles.value + missing
+        _profiles.value = updated
+        try {
+            val profilesJson = json.encodeToString<List<SavedEQProfile>>(updated)
+            prefs.edit { putString(KEY_PROFILES, profilesJson) }
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Error seeding builtin EQ presets")
+        }
     }
 
     /**

@@ -643,6 +643,16 @@
     <string name="eq_wizard">AutoEQ Wizard</string>
     <string name="eq_download_db">Download AutoEQ database (17 MB)</string>
     <string name="eq_downloading">Downloading…</string>
+    <string name="eq_off">Off</string>
+    <string name="eq_custom">Custom</string>
+    <string name="eq_preamp">Preamp</string>
+    <string name="eq_reset">Reset</string>
+    <string name="eq_save">Save</string>
+    <string name="eq_save_as_preset">Save as preset</string>
+    <string name="eq_preset_name">Preset name</string>
+    <string name="eq_saved_profiles">Saved profiles</string>
+    <string name="eq_adjust_hint">Drag to adjust — the preset becomes Custom</string>
+    <string name="eq_preset_subtitle">Built-in presets • 10 bands • ±12 dB</string>
     <string name="import_from_file">Import from file</string>
     <plurals name="band_count">
         <item quantity="one">%d band</item>
