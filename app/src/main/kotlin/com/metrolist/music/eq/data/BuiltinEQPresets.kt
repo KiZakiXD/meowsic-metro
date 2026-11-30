@@ -29,7 +29,19 @@ object BuiltinEQPresets {
         val id: String,
         val name: String,
         val gains: List<Double>,
-    )
+    ) {
+        /** As a SavedEQProfile, so it flows through EqualizerService unchanged. */
+        fun toProfile(): SavedEQProfile =
+            SavedEQProfile(
+                id = "builtin_$id",
+                name = name,
+                deviceModel = name,
+                bands = BuiltinEQPresets.bandsFromGains(gains),
+                preamp = 0.0,
+                source = "builtin",
+                isCustom = false,
+            )
+    }
 
     val PRESETS = listOf(
         Preset("flat", "Flat", listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)),
@@ -45,26 +57,6 @@ object BuiltinEQPresets {
         Preset("treble_boost", "Treble Boost", listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 4.0, 5.0, 6.0)),
         Preset("loudness", "Loudness", listOf(5.0, 4.0, 2.0, 0.0, -2.0, -2.0, 0.0, 2.0, 4.0, 5.0)),
     )
-
-    /** A preset as a SavedEQProfile, so it flows through EqualizerService unchanged. */
-    fun Preset.toProfile(): SavedEQProfile =
-        SavedEQProfile(
-            id = "builtin_$id",
-            name = name,
-            deviceModel = name,
-            bands =
-                FREQUENCIES.zip(gains) { frequency, gain ->
-                    ParametricEQBand(
-                        frequency = frequency,
-                        gain = gain,
-                        q = DEFAULT_Q,
-                        filterType = FilterType.PK,
-                    )
-                },
-            preamp = 0.0,
-            source = "builtin",
-            isCustom = false,
-        )
 
     fun isBuiltinId(profileId: String): Boolean = profileId.startsWith("builtin_")
 
