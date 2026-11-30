@@ -1184,6 +1184,7 @@ fun BottomSheetPlayer(
                 positionState = positionState,
                 durationState = durationState,
                 onClick = { state.expandSoft() },
+                onClose = { state.dismiss() },
             )
         },
     ) {

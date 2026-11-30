@@ -150,6 +150,7 @@ fun MiniPlayer(
     durationState: MutableLongState,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
+    onClose: () -> Unit = {},
 ) {
     val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
 
@@ -169,6 +170,7 @@ fun MiniPlayer(
             progressState = progressState,
             modifier = modifier,
             onClick = onClick,
+            onClose = onClose,
         )
     } else {
         Box(modifier = modifier.fillMaxWidth()) {
@@ -190,6 +192,7 @@ private fun NewMiniPlayer(
     progressState: ProgressState,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
+    onClose: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -521,6 +524,8 @@ private fun NewMiniPlayer(
                 CloseMiniPlayerButton(
                     outlineColor = outlineColor,
                     onSurfaceColor = onSurfaceColor,
+                    onClose = onClose,
+                    isListenTogetherGuest = isListenTogetherGuest,
                 )
             }
 
@@ -1160,6 +1165,8 @@ private fun SubscribeButton(
 private fun CloseMiniPlayerButton(
     outlineColor: Color,
     onSurfaceColor: Color,
+    onClose: () -> Unit = {},
+    isListenTogetherGuest: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
@@ -1177,13 +1184,22 @@ private fun CloseMiniPlayerButton(
                     shape = CircleShape,
                 ).clickable {
                     scope.launch {
-                        // Pakai jalur resmi service (stopDismiss): pause + stop +
-                        // kosongkan antrian + matikan foreground service sekaligus.
-                        // Versi lama memanggil player.clearMediaItems() lalu
-                        // stopSelf() mentah — service langsung dihidupkan lagi oleh
-                        // koneksi UI dan Media3 mem-posting notifikasi kosong
-                        // (notifikasi "rusak" yang muncul kembali).
-                        runCatching { playerConnection.service.stopDismiss() }
+                        // Sama persis kayak geser mini player ke bawah
+                        // (BottomSheet onDismiss di Player.kt): tutup sheet +
+                        // stop + kosongkan antrean. JANGAN pakai stopDismiss:
+                        // flag notification_dismissed_by_user bikin
+                        // onUpdateNotification return sebelum manggil super,
+                        // jadi Media3 tidak pernah membersihkan notifikasi
+                        // player yang sudah kosong — notifikasi basi (pause,
+                        // ikon play, tanpa lagu) malah nempel di atas.
+                        runCatching {
+                            onClose()
+                            if (!isListenTogetherGuest) {
+                                playerConnection.service.clearAutomix()
+                                playerConnection.player.stop()
+                                playerConnection.player.clearMediaItems()
+                            }
+                        }
                     }
                 },
     ) {
