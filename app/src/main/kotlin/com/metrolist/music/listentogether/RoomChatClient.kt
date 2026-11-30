@@ -67,6 +67,23 @@ class RoomChatClient(
         /** The community relay that ships with Meowsic. */
         const val DEFAULT_RELAY = "http://178.83.180.197:28136"
 
+        /**
+         * Addresses that used to ship as the default relay. A stored value that
+         * matches one of these was never a custom choice, so it follows the
+         * current default instead of staying stuck on the old server.
+         */
+        private val LEGACY_DEFAULT_RELAYS = setOf(
+            "http://31.57.178.188:6130",
+            "http://5.39.63.207:6250",
+        )
+
+        /** True when [url] is one of the relays that used to be the default. */
+        fun isLegacyDefaultRelay(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            val normalized = url.trim().trimEnd('/')
+            return LEGACY_DEFAULT_RELAYS.any { normalized.equals(it, ignoreCase = true) }
+        }
+
         /** Maximum number of characters allowed in a single chat message. */
         const val MAX_CHAT_LENGTH = 500
 
@@ -80,6 +97,7 @@ class RoomChatClient(
                 configured == null -> DEFAULT_RELAY
                 configured.equals("ntfy", ignoreCase = true) -> null
                 configured.isBlank() -> DEFAULT_RELAY
+                isLegacyDefaultRelay(configured) -> DEFAULT_RELAY
                 else -> configured
             }
         }

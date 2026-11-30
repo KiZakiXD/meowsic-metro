@@ -138,10 +138,14 @@ fun ListenTogetherSettings(navController: NavController) {
     var roomCodeInput by rememberSaveable { mutableStateOf("") }
 
     // Nilai bawaan dulu tersimpan sebagai URL/IP mentah; kosongkan supaya IP-nya
-    // tidak muncul di layar mana pun (kosong = pakai server bawaan).
+    // tidak muncul di layar mana pun (kosong = pakai server bawaan). URL default
+    // lama ikut dikosongkan supaya user ikut pindah ke server bawaan yang baru.
     LaunchedEffect(Unit) {
         val current = chatRelayUrl.trim().trimEnd('/')
-        if (current.isNotEmpty() && current.equals(RoomChatClient.DEFAULT_RELAY, ignoreCase = true)) {
+        if (current.isNotEmpty() &&
+            (current.equals(RoomChatClient.DEFAULT_RELAY, ignoreCase = true) ||
+                RoomChatClient.isLegacyDefaultRelay(current))
+        ) {
             chatRelayUrl = ""
         }
     }
