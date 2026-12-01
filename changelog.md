@@ -1,5 +1,5 @@
 ---v0.7.4
-# Kartu now playing, tiga mode tampilan, dan ListenBrainz
+# Update MEOWMUSIC - V0.7.4
 - Home sekarang punya kartu now playing: lagu yang lagi diputer, equalizer
   gerak ngikutin lagu, garis progres sama durasi. Lagi ga muter apa-apa,
   kartunya ganti jadi maskot Meowsic.
