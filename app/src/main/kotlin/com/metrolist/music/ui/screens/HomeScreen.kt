@@ -689,7 +689,6 @@ fun HomeScreen(
     val speedDialItems by viewModel.speedDialItems.collectAsStateWithLifecycle()
     val pinnedSpeedDialItems by viewModel.pinnedSpeedDialItems.collectAsStateWithLifecycle()
     val selectedChip by viewModel.selectedChip.collectAsStateWithLifecycle()
-    var favKanzSelected by rememberSaveable { mutableStateOf(false) }
 
     // Official podcast API data
     val savedPodcastShows by viewModel.savedPodcastShows.collectAsStateWithLifecycle()
@@ -1219,63 +1218,14 @@ fun HomeScreen(
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
                 item {
-                    // Chip "Fav Kanz" selalu paling kiri (digabung ke ChipsRow agar tidak nested scroll)
                     val ytChips = homePage?.chips?.map { it as Any to it.title } ?: emptyList()
                     ChipsRow(
-                        chips = listOf("fav_kanz" as Any to "Fav Kanz") + ytChips,
-                        currentValue = if (favKanzSelected) "fav_kanz" else (selectedChip as Any?),
+                        chips = ytChips,
+                        currentValue = selectedChip as Any?,
                         onValueUpdate = { value ->
-                            if (value == "fav_kanz") {
-                                favKanzSelected = !favKanzSelected
-                                if (favKanzSelected && selectedChip != null) viewModel.toggleChip(selectedChip!!)
-                            } else {
-                                favKanzSelected = false
-                                viewModel.toggleChip(value as com.metrolist.innertube.pages.HomePage.Chip)
-                            }
+                            viewModel.toggleChip(value as com.metrolist.innertube.pages.HomePage.Chip)
                         },
                     )
-                }
-
-                // Section Fav Kanz
-                if (favKanzSelected) {
-                    item(key = "fav_kanz_title") {
-                        NavigationTitle(
-                            title = "Fav Kanz",
-                            onPlayAllClick = if (!isListenTogetherGuest) {
-                                {
-                                    playerConnection.playQueue(
-                                        ListQueue(
-                                            title = "Fav Kanz",
-                                            items = FavKanz.tracks.map { FavKanz.toSongItem(it).toMediaItem() },
-                                        ),
-                                    )
-                                }
-                            } else null,
-                        )
-                    }
-                    item(key = "fav_kanz_list") {
-                        // Column biasa: nested LazyColumn di dalam LazyColumn Home bikin scroll bug
-                        Column {
-                            FavKanz.tracks.forEachIndexed { idx, t ->
-                                val songItem = FavKanz.toSongItem(t)
-                                YouTubeListItem(
-                                    item = songItem,
-                                    isActive = songItem.id == mediaMetadata?.id,
-                                    isPlaying = isPlaying,
-                                    trailingContent = {},
-                                    modifier = Modifier.clickable {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = "Fav Kanz",
-                                                items = FavKanz.tracks.map { FavKanz.toSongItem(it).toMediaItem() },
-                                                startIndex = idx,
-                                            ),
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
                 }
 
                 if (isLoading && homePage?.chips.isNullOrEmpty()) {
@@ -1451,10 +1401,7 @@ fun HomeScreen(
                     }
                 }
 
-                // Saat chip "Fav Kanz" aktif, beranda disembunyikan sepenuhnya —
-                // sebelumnya feed beranda tetap lanjut di bawah daftar Fav Kanz
-                // sehingga scroll terasa "tembus" ke beranda.
-                if (!favKanzSelected) homeSections.forEach { section ->
+                homeSections.forEach { section ->
                     when (section) {
                         HomeSection.SpeedDial -> {
                             speedDialItems.takeIf { it.isNotEmpty() }?.let { items ->

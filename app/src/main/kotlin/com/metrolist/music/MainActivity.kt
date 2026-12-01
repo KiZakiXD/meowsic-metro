@@ -103,6 +103,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -219,6 +220,7 @@ import com.metrolist.music.ui.screens.settings.NavigationTab
 import com.metrolist.music.ui.theme.ColorSaver
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.music.ui.theme.fredokaWordmark
 import com.metrolist.music.ui.theme.LiquidGradientBackground
 import com.metrolist.music.ui.theme.extractThemeColor
 import com.metrolist.music.ui.utils.appBarScrollBehavior
@@ -1260,7 +1262,15 @@ class MainActivity : FragmentActivity() {
                                             Text(
                                                 text = if (navBackStackEntry?.destination?.route == Screens.Home.route) "MEOWSIC"
                                                        else currentTitleRes?.let { stringResource(it) } ?: "",
-                                                style = MaterialTheme.typography.titleLarge,
+                                                // Wordmark MEOWSIC pakai font display Fredoka; judul layar lain tetap font app
+                                                style = if (navBackStackEntry?.destination?.route == Screens.Home.route) {
+                                                    MaterialTheme.typography.titleLarge.copy(
+                                                        fontFamily = fredokaWordmark,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                } else {
+                                                    MaterialTheme.typography.titleLarge
+                                                },
                                             )
                                         },
                                         actions = {

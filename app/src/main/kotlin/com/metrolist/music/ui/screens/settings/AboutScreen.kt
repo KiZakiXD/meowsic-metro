@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,15 +34,18 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
@@ -93,6 +97,31 @@ private fun KanzAvatar(
     }
 }
 
+@Composable
+private fun NzeyAvatar(
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape
+) {
+    val fallback = painterResource(R.drawable.small_icon)
+    Surface(
+        modifier = modifier.size(sizeDp.dp),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        tonalElevation = 4.dp,
+    ) {
+        AsyncImage(
+            model = R.drawable.nzey_photo,
+            contentDescription = "N'Zey",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+            placeholder = fallback,
+            fallback = fallback,
+            error = fallback,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
@@ -103,10 +132,14 @@ fun AboutScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val windowInsets = LocalPlayerAwareWindowInsets.current
 
-    // Easter egg: ketuk "TERIMAKASIH SUDAH BERKUNJUNG" 10x untuk membuka foto
+    // Easter egg: ketuk tombol "Support Dengan Saweria" 10x untuk membuka foto
     // profil rahasia di edit profil Together. Sekali kebuka, tersimpan.
+    // Ketukan tunggal tetap membuka link Saweria Kanzz seperti biasa.
     var secretPfpUnlocked by rememberPreference(SecretPfpUnlockedKey, false)
     var thanksClickCount by remember { mutableIntStateOf(0) }
+
+    // Dialog QRIS untuk tombol "Support Via QRIS" di kartu N'Zey
+    var showQrisDialog by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -170,7 +203,7 @@ fun AboutScreen(
                         )
                         Column(verticalArrangement = Arrangement.Center) {
                             Text("Kanzz", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, lineHeight = 38.sp, letterSpacing = (-0.5).sp)
-                            Text("hamba Allah", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text("Hamba Allah", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -198,6 +231,9 @@ fun AboutScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable {
+                                    // Ketuk sekali membuka Saweria Kanzz; ketukan tetap
+                                    // dihitung untuk easter egg foto profil rahasia (10x).
+                                    uriHandler.openUri("https://saweria.co/ukanz")
                                     if (!secretPfpUnlocked) {
                                         thanksClickCount++
                                         if (thanksClickCount >= 10) {
@@ -208,7 +244,62 @@ fun AboutScreen(
                                 },
                     ) {
                         Text(
-                            "TERIMAKASIH SUDAH BERKUNJUNG",
+                            "Support Dengan Saweria",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.8.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 12.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // N'Zey hero
+            ElevatedCard(shape = RoundedCornerShape(32.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.fillMaxWidth()) {
+                        NzeyAvatar(
+                            sizeDp = 110,
+                            shape = MaterialShapes.Cookie9Sided.toShape()
+                        )
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text("N'Zey", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, lineHeight = 38.sp, letterSpacing = (-0.5).sp)
+                            Text("CEO Embege", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // 3 socials: GitHub / Telegram / Instagram @iamkizakixd
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FilledTonalButton(onClick = { uriHandler.openUri("https://github.com/kizakixd") }, modifier = Modifier.weight(1f).height(48.dp)) {
+                            Icon(painterResource(R.drawable.language), contentDescription = null)
+                        }
+                        // Tombol tengah: Telegram N'Zey (ikon telegram bawaan)
+                        FilledTonalButton(onClick = { uriHandler.openUri("https://t.me/kizakixd") }, modifier = Modifier.weight(1f).height(48.dp)) {
+                            Icon(painterResource(R.drawable.telegram), contentDescription = null)
+                        }
+                        FilledTonalButton(onClick = { uriHandler.openUri("https://instagram.com/iamkizakixd") }, modifier = Modifier.weight(1f).height(48.dp)) {
+                            Icon(painterResource(R.drawable.instagram), contentDescription = null)
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { showQrisDialog = true },
+                    ) {
+                        Text(
+                            "Support Via QRIS",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp,
                             letterSpacing = 0.8.sp,
@@ -232,6 +323,47 @@ fun AboutScreen(
             )
 
             Spacer(Modifier.height(48.dp))
+        }
+
+        // Popup QRIS N'Zey: logo NZ di atas, kode QR besar di wadah putih
+        // ber-padding agar tetap gampang di-scan.
+        if (showQrisDialog) {
+            AlertDialog(
+                onDismissRequest = { showQrisDialog = false },
+                title = {
+                    Text(
+                        "Support Via QRIS",
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(R.drawable.nzey_logo),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.nzey_qris),
+                                contentDescription = "QRIS N'Zey",
+                                modifier = Modifier.fillMaxWidth().padding(16.dp)
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showQrisDialog = false }) {
+                        Text("Tutup")
+                    }
+                }
+            )
         }
 
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
