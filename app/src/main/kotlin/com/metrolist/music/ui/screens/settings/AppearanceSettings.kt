@@ -105,6 +105,8 @@ import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
 import com.metrolist.music.constants.SwipeToRemoveSongKey
 import com.metrolist.music.constants.SwipeToSongKey
+import com.metrolist.music.constants.UiMode
+import com.metrolist.music.constants.UiModeKey
 import com.metrolist.music.constants.UseNewMiniPlayerDesignKey
 import com.metrolist.music.constants.UseNewPlayerDesignKey
 import com.metrolist.music.ui.component.DefaultDialog
@@ -139,6 +141,13 @@ fun AppearanceSettings(
     val itemOffsets = remember { SettingsItemOffsets() }
     val columnTop = remember { floatArrayOf(0f) }
     SettingsHighlightEffect(scrollState, highlightItemId, highlightGroupId, itemOffsets, openDialog)
+    val (uiMode, onUiModeChange) =
+        rememberEnumPreference(
+            UiModeKey,
+            defaultValue = UiMode.MEDIUM,
+        )
+    var showUiModeDialog by rememberSaveable { mutableStateOf(false) }
+
     val (dynamicTheme, onDynamicThemeChange) =
         rememberPreference(
             DynamicThemeKey,
@@ -375,6 +384,26 @@ fun AppearanceSettings(
 
     var showLyricsPositionDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    if (showUiModeDialog) {
+        EnumDialog(
+            onDismiss = { showUiModeDialog = false },
+            onSelect = {
+                onUiModeChange(it)
+                showUiModeDialog = false
+            },
+            title = stringResource(R.string.ui_mode),
+            current = uiMode,
+            values = UiMode.values().toList(),
+            valueText = {
+                when (it) {
+                    UiMode.LITE -> stringResource(R.string.ui_mode_lite)
+                    UiMode.MEDIUM -> stringResource(R.string.ui_mode_medium)
+                    UiMode.HIGH -> stringResource(R.string.ui_mode_high)
+                }
+            },
+        )
     }
 
     if (showLyricsPositionDialog) {
@@ -1077,6 +1106,26 @@ fun AppearanceSettings(
                             title = { Text(stringResource(R.string.theme)) },
                             description = { Text(stringResource(R.string.theme_desc)) },
                             onClick = { navController.navigate("settings/appearance/theme") },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            anchorId = "ui_mode",
+                            isHighlighted = (highlightItemId == "ui_mode"),
+                            icon = painterResource(R.drawable.gradient),
+                            title = { Text(stringResource(R.string.ui_mode)) },
+                            description = {
+                                Text(
+                                    stringResource(
+                                        when (uiMode) {
+                                            UiMode.LITE -> R.string.ui_mode_lite
+                                            UiMode.MEDIUM -> R.string.ui_mode_medium
+                                            UiMode.HIGH -> R.string.ui_mode_high
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = { showUiModeDialog = true },
                         ),
                     )
                 },

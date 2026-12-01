@@ -597,6 +597,7 @@ fun SongGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    cornerRadius: Dp = ThumbnailCornerRadius,
 ) = GridItem(
     title = {
         Text(
@@ -630,7 +631,7 @@ fun SongGridItem(
             thumbnailUrl = song.song.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = RoundedCornerShape(cornerRadius),
             modifier = Modifier.size(gridHeight)
         )
         if (!isActive) {
@@ -828,6 +829,7 @@ fun AlbumGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    cornerRadius: Dp = ThumbnailCornerRadius,
 ) = GridItem(
     title = {
         Text(
@@ -858,7 +860,7 @@ fun AlbumGridItem(
             thumbnailUrl = album.album.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = RoundedCornerShape(cornerRadius),
         )
 
         AlbumPlayButton(
@@ -1268,6 +1270,7 @@ fun YouTubeGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    cornerRadius: Dp = ThumbnailCornerRadius,
 ) = GridItem(
     title = {
         Text(
@@ -1315,7 +1318,7 @@ fun YouTubeGridItem(
             thumbnailUrl = item.thumbnail,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
+            shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(cornerRadius),
         )
 
         if (item is SongItem && !isActive) {

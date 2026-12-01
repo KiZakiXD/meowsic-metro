@@ -104,6 +104,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -140,7 +141,12 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.music.constants.AppBarHeight
 import com.metrolist.music.constants.AppLanguageKey
+import com.metrolist.music.constants.BackgroundColorKey
+import com.metrolist.music.constants.BackgroundSaturationKey
 import com.metrolist.music.constants.CheckForUpdatesKey
+import com.metrolist.music.constants.CustomBackgroundUriKey
+import com.metrolist.music.constants.UiMode
+import com.metrolist.music.constants.UiModeKey
 import com.metrolist.music.constants.WallpaperStyleKey
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.DefaultOpenTabKey
@@ -208,6 +214,7 @@ import com.metrolist.music.ui.component.BottomSheetMenu
 import com.metrolist.music.ui.component.BottomSheetPage
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
 import com.metrolist.music.ui.component.LocalMenuState
+import com.metrolist.music.ui.component.BottomSheetState
 import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.component.shimmer.ShimmerTheme
 import com.metrolist.music.ui.menu.YouTubeSongMenu
@@ -792,7 +799,21 @@ class MainActivity : FragmentActivity() {
                 }
         }
 
-        val liquidBackgroundEnabled by rememberPreference(LiquidBackgroundKey, defaultValue = true)
+        val liquidBackgroundPref by rememberPreference(LiquidBackgroundKey, defaultValue = true)
+        // Mode UI (Lite/Medium/High) dari Pengaturan Penampilan.
+        // LITE mematikan latar liquid + semua efek blur/kaca (paling ringan);
+        // MEDIUM = perilaku bawaan; HIGH = perlakuan liquid glass penuh.
+        val uiMode by rememberEnumPreference(UiModeKey, defaultValue = UiMode.MEDIUM)
+        val liquidBackgroundEnabled = liquidBackgroundPref && uiMode != UiMode.LITE
+        // Kustomisasi latar dari layar Tema: warna solid, saturasi
+        // wallpaper, dan gambar kustom dari galeri.
+        val backgroundColorArgb by rememberPreference(BackgroundColorKey, defaultValue = 0)
+        val backgroundSaturation by rememberPreference(BackgroundSaturationKey, defaultValue = 1f)
+        val customBackgroundUri by rememberPreference(CustomBackgroundUriKey, defaultValue = "")
+        // Latar kustom (gambar galeri / warna solid) harus tetap terlihat
+        // walau toggle liquid lama mati: wadah & Scaffold jadi transparan.
+        val hasCustomBackground =
+            uiMode != UiMode.LITE && (customBackgroundUri.isNotBlank() || backgroundColorArgb != 0)
         // State blur Haze buat nav bar kaca: sumber blur = wallpaper + isi layar.
         val hazeState = rememberHazeState()
         // Style blur top bar: SAMA kayak pil nav bar (blur beneran Haze).
@@ -859,7 +880,7 @@ class MainActivity : FragmentActivity() {
                     Modifier
                         .fillMaxSize()
                         .background(
-                            if (liquidBackgroundEnabled) {
+                            if (liquidBackgroundEnabled || hasCustomBackground) {
                                 Color.Transparent
                             } else if (pureBlack) {
                                 Color.Black
@@ -881,11 +902,45 @@ class MainActivity : FragmentActivity() {
                 Box(
                     modifier = Modifier.fillMaxSize().hazeSource(hazeState),
                 ) {
-                    LiquidGradientBackground(
-                        darkTheme = useDarkTheme,
-                        seedColor = themeColor,
-                        wallpaperRes = wallpaperRes,
-                    )
+                    // Mode LITE: tanpa wallpaper/liquid — latar polos dari
+                    // BoxWithConstraints di bawahnya yang tampil (atau warna
+                    // solid pilihan user, yang memang statis & ringan).
+                    // Mode lain: gambar kustom galeri > warna solid > wallpaper.
+                    when {
+                        uiMode == UiMode.LITE -> {
+                            if (backgroundColorArgb != 0) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color(backgroundColorArgb)),
+                                )
+                            }
+                        }
+
+                        customBackgroundUri.isNotBlank() -> {
+                            AsyncImage(
+                                model = customBackgroundUri,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        else -> {
+                            LiquidGradientBackground(
+                                darkTheme = useDarkTheme,
+                                seedColor = themeColor,
+                                wallpaperRes = wallpaperRes,
+                                saturation = backgroundSaturation,
+                                solidColor =
+                                    if (backgroundColorArgb != 0) {
+                                        Color(backgroundColorArgb)
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
+                    }
                 }
 
                 val density = LocalDensity.current
@@ -1213,7 +1268,7 @@ class MainActivity : FragmentActivity() {
                     }
 
                 val baseBg =
-                    if (liquidBackgroundEnabled) {
+                    if (liquidBackgroundEnabled || hasCustomBackground) {
                         Color.Transparent
                     } else if (pureBlack) {
                         Color.Black
@@ -1227,6 +1282,7 @@ class MainActivity : FragmentActivity() {
                     LocalNavController provides navController,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
+                    LocalPlayerBottomSheetState provides playerBottomSheetState,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
@@ -1244,7 +1300,7 @@ class MainActivity : FragmentActivity() {
                         // di belakangnya terlihat. Tanpa ini, Scaffold memakai
                         // warna surface bawaan yang menutupi seluruh layar.
                         containerColor =
-                            if (liquidBackgroundEnabled) {
+                            if (liquidBackgroundEnabled || hasCustomBackground) {
                                 Color.Transparent
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainer
@@ -1335,9 +1391,16 @@ class MainActivity : FragmentActivity() {
                                             ),
                                         modifier =
                                             Modifier
-                                                .hazeBlur(
-                                                    input = HazeInput.Sources(hazeState),
-                                                    style = topBarHazeStyle,
+                                                // Mode LITE tanpa blur kaca di top bar.
+                                                .then(
+                                                    if (uiMode == UiMode.LITE) {
+                                                        Modifier
+                                                    } else {
+                                                        Modifier.hazeBlur(
+                                                            input = HazeInput.Sources(hazeState),
+                                                            style = topBarHazeStyle,
+                                                        )
+                                                    },
                                                 )
                                                 .windowInsetsPadding(
                                                 if (showRail) {
@@ -1435,7 +1498,9 @@ class MainActivity : FragmentActivity() {
                                         onItemClick = onNavItemClick,
                                         pureBlack = pureBlack,
                                         slimNav = slimNav,
-                                        glass = liquidBackgroundEnabled,
+                                        // Kaca: selalu di mode HIGH, ikut
+                                        // latar liquid di MEDIUM, mati di LITE.
+                                        glass = uiMode == UiMode.HIGH || liquidBackgroundEnabled,
                                         hazeState = hazeState,
                                         onSearchLongClick = onSearchLongClick,
                                         onHomeLongHold = { showAccountDialog = true },
@@ -1911,6 +1976,7 @@ class MainActivity : FragmentActivity() {
 val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database provided") }
 val LocalNavController = staticCompositionLocalOf<NavController> { error("No NavController provided") }
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
+val LocalPlayerBottomSheetState = compositionLocalOf<BottomSheetState?> { null }
 val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }

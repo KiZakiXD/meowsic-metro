@@ -6,6 +6,12 @@
 package com.metrolist.music.ui.screens
 
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +32,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -40,6 +48,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -101,7 +110,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,6 +135,7 @@ import com.metrolist.innertube.utils.completed
 import com.metrolist.innertube.utils.parseCookieString
 import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalArtistNameAliases
+import com.metrolist.music.LocalPlayerBottomSheetState
 import com.metrolist.music.LocalListenTogetherManager
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
@@ -138,6 +150,10 @@ import com.metrolist.music.constants.ListThumbnailSize
 import com.metrolist.music.constants.RandomizeHomeOrderKey
 import com.metrolist.music.constants.SmallGridThumbnailHeight
 import com.metrolist.music.constants.ThumbnailCornerRadius
+import com.metrolist.music.constants.UiMode
+import com.metrolist.music.constants.UiModeKey
+import com.metrolist.music.models.MediaMetadata
+import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.db.entities.Album
 import com.metrolist.music.db.entities.Artist
 import com.metrolist.music.db.entities.LocalItem
@@ -707,6 +723,11 @@ fun HomeScreen(
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by viewModel.accountImageUrl.collectAsStateWithLifecycle()
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
+    // Mode UI (Lite/Medium/High): HIGH bikin kartu grid Home bersudut
+    // besar (20.dp) + hero kaca; mode lain pakai sudut bawaan.
+    val (uiMode) = rememberEnumPreference(UiModeKey, UiMode.MEDIUM)
+    val homeCardCornerRadius = if (uiMode == UiMode.HIGH) 20.dp else ThumbnailCornerRadius
+    val playerSheetState = LocalPlayerBottomSheetState.current
     val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, false)
     val autoRadioQueue by rememberPreference(AutoRadioQueueKey, defaultValue = true)
 
@@ -846,6 +867,7 @@ fun HomeScreen(
                             ),
                     isActive = it.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
+                    cornerRadius = homeCardCornerRadius,
                 )
             }
 
@@ -854,6 +876,7 @@ fun HomeScreen(
                     album = it,
                     isActive = it.id == mediaMetadata?.album?.id,
                     isPlaying = isPlaying,
+                    cornerRadius = homeCardCornerRadius,
                     coroutineScope = scope,
                     modifier =
                         Modifier
@@ -910,6 +933,7 @@ fun HomeScreen(
             item = item,
             isActive = item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
             isPlaying = isPlaying,
+            cornerRadius = homeCardCornerRadius,
             coroutineScope = scope,
             thumbnailRatio = 1f,
             modifier =
@@ -1728,82 +1752,15 @@ fun HomeScreen(
                         }
 
                         HomeSection.Banner -> {
-                            item(key = "home_banner") {
-                                val bannerPages = listOf(
-                                    R.drawable.home_banner1,
-                                    R.drawable.home_banner2,
-                                    R.drawable.home_banner3,
+                            item(key = "home_hero") {
+                                HomeHeroCard(
+                                    mediaMetadata = mediaMetadata,
+                                    isPlaying = isPlaying,
+                                    uiMode = uiMode,
+                                    playerConnection = playerConnection,
+                                    onOpenPlayer = { playerSheetState?.expandSoft() },
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                                 )
-                                val bannerPagerState = rememberPagerState(pageCount = { bannerPages.size })
-                                // Auto-geser tiap 5 detik
-                                LaunchedEffect(bannerPagerState) {
-                                    while (true) {
-                                        delay(5000)
-                                        if (!bannerPagerState.isScrollInProgress) {
-                                            bannerPagerState.animateScrollToPage(
-                                                (bannerPagerState.currentPage + 1) % bannerPages.size,
-                                            )
-                                        }
-                                    }
-                                }
-                                Column {
-                                    HorizontalPager(
-                                        state = bannerPagerState,
-                                        contentPadding = PaddingValues(horizontal = 24.dp),
-                                        pageSpacing = 12.dp,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) { page ->
-                                        // Banner PNG-nya transparan (hasil desain
-                                        // baru), jadi diberi alas kaca gelap di
-                                        // belakangnya supaya kucing + teks putih
-                                        // tetap terbaca di tema apa pun.
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .aspectRatio(16f / 9f)
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .background(Color.White.copy(alpha = 0.15f))
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = Color.White.copy(alpha = 0.18f),
-                                                        shape = RoundedCornerShape(16.dp),
-                                                    ),
-                                        ) {
-                                            Image(
-                                                painter = painterResource(bannerPages[page]),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                    Row(
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 10.dp),
-                                    ) {
-                                        repeat(bannerPages.size) { iteration ->
-                                            val color =
-                                                if (bannerPagerState.currentPage == iteration) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                                }
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .padding(4.dp)
-                                                        .clip(CircleShape)
-                                                        .background(color)
-                                                        .size(8.dp),
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
 
@@ -2578,6 +2535,258 @@ fun HomeScreen(
                 }
             }
 
+        }
+    }
+}
+
+/**
+ * Kartu hero di puncak Home — pengganti carousel banner lama.
+ *
+ * Ada lagu aktif: kartu now playing (artwork, judul, artis, equalizer
+ * animasi saat memutar, progress + durasi, kontrol DI TENGAH dengan garis
+ * pemisah tipis di atasnya). Tidak ada lagu: maskot Meowsic
+ * (R.drawable.meowsic_logo — asetnya tidak diubah sama sekali).
+ * Ketuk kartu (di luar tombol kontrol) membuka player penuh, sama seperti
+ * ketukan pada mini player (expand sheet player).
+ */
+@Composable
+private fun HomeHeroCard(
+    mediaMetadata: MediaMetadata?,
+    isPlaying: Boolean,
+    uiMode: UiMode,
+    playerConnection: PlayerConnection,
+    onOpenPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(if (uiMode == UiMode.HIGH) 28.dp else 16.dp)
+    val containerColor =
+        when (uiMode) {
+            // Kaca: permukaan translusen + border terang (blur sungguhan
+            // hanya dipakai nav/top bar via Haze; kartu cukup translusen
+            // supaya tetap ringan).
+            UiMode.HIGH -> Color.White.copy(alpha = 0.13f)
+            UiMode.MEDIUM -> MaterialTheme.colorScheme.surfaceContainerHigh
+            UiMode.LITE -> MaterialTheme.colorScheme.surfaceContainer
+        }
+    val borderColor =
+        when (uiMode) {
+            UiMode.HIGH -> Color.White.copy(alpha = 0.28f)
+            UiMode.MEDIUM -> Color.White.copy(alpha = 0.18f)
+            UiMode.LITE -> Color.Transparent
+        }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(containerColor)
+                .border(width = 1.dp, color = borderColor, shape = shape)
+                .then(
+                    if (mediaMetadata != null) {
+                        Modifier.clickable { onOpenPlayer() }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(16.dp),
+    ) {
+        if (mediaMetadata == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.meowsic_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(84.dp),
+                )
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = "Meowsic",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.hero_nothing_playing),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            HeroNowPlayingContent(
+                mediaMetadata = mediaMetadata,
+                isPlaying = isPlaying,
+                playerConnection = playerConnection,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroNowPlayingContent(
+    mediaMetadata: MediaMetadata,
+    isPlaying: Boolean,
+    playerConnection: PlayerConnection,
+) {
+    // Posisi/durasi diambil dengan polling ringan — pola yang sama seperti
+    // BottomSheetPlayer di Player.kt, karena PlayerConnection tidak
+    // menyediakan StateFlow posisi untuk layar lain.
+    var positionMs by remember(mediaMetadata.id) { mutableLongStateOf(0L) }
+    var durationMs by remember(mediaMetadata.id) {
+        mutableLongStateOf(mediaMetadata.duration.coerceAtLeast(0) * 1000L)
+    }
+    LaunchedEffect(mediaMetadata.id, isPlaying) {
+        while (true) {
+            runCatching {
+                positionMs = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                val playerDuration = playerConnection.player.duration
+                if (playerDuration > 0) durationMs = playerDuration
+            }
+            delay(if (isPlaying) 500L else 1000L)
+        }
+    }
+
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(
+                model = mediaMetadata.thumbnailUrl?.resize(160, 160),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.hero_now_playing),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = mediaMetadata.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
+                    Text(
+                        text = mediaMetadata.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isPlaying) {
+                    EqualizerBars(modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        LinearProgressIndicator(
+            progress = {
+                if (durationMs > 0L) {
+                    (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = makeTimeString(positionMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = makeTimeString(if (durationMs > 0L) durationMs else null),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Garis pemisah tipis: area progress tidak menyatu dengan kontrol.
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 10.dp),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+        )
+
+        // Kontrol di TENGAH kartu (sesuai desain yang disetujui owner).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { playerConnection.seekToPrevious() }) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_previous),
+                    contentDescription = null,
+                )
+            }
+            IconButton(
+                onClick = { playerConnection.togglePlayPause() },
+                modifier = Modifier.size(56.dp),
+            ) {
+                Icon(
+                    painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            IconButton(onClick = { playerConnection.seekToNext() }) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_next),
+                    contentDescription = null,
+                )
+            }
+        }
+    }
+}
+
+/** Bar equalizer kecil: 5 batang yang naik-turun bergantian, murah (satu infinite transition). */
+@Composable
+private fun EqualizerBars(
+    modifier: Modifier = Modifier,
+    barCount: Int = 5,
+) {
+    val transition = rememberInfiniteTransition(label = "hero_equalizer")
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        repeat(barCount) { index ->
+            val fraction by transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 380 + index * 110, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                label = "hero_equalizer_$index",
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .width(4.dp)
+                        .fillMaxHeight(fraction)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+            )
         }
     }
 }

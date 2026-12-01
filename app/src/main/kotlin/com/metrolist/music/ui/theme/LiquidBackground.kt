@@ -24,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,6 +50,11 @@ fun LiquidGradientBackground(
     seedColor: Color = DefaultThemeColor,
     // null = hitam polos (tanpa gambar wallpaper).
     @DrawableRes wallpaperRes: Int? = R.drawable.meowsic_background,
+    // Saturasi gambar wallpaper (1f = bawaan); dari pengaturan latar.
+    saturation: Float = 1f,
+    // Warna latar solid dari pengaturan; kalau diisi, menggantikan seluruh
+    // latar (gradien + gambar) dengan satu warna polos.
+    solidColor: Color? = null,
 ) {
     // Latar STATIS: animasi gelombangnya dimatikan total.
     // Sebelumnya Canvas menggambar ulang 6 pita × 40 segmen tiap frame
@@ -60,7 +67,12 @@ fun LiquidGradientBackground(
     val baseBottom = Color(0xFF030710)
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (wallpaperRes == null) {
+        if (solidColor != null) {
+            // Warna latar solid pilihan user: satu drawRect, paling ringan.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(color = solidColor)
+            }
+        } else if (wallpaperRes == null) {
             // Pilihan "hitam pekat": satu drawRect, paling ringan.
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(color = Color.Black)
@@ -73,10 +85,18 @@ fun LiquidGradientBackground(
             }
 
             // 2) Gambar background dari desain (statis, tanpa animasi).
+            //    Saturasi dari pengaturan latar diterapkan sebagai color
+            //    matrix — tanpa biaya gambar ulang per frame.
             Image(
                 painter = painterResource(wallpaperRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                colorFilter =
+                    if (saturation != 1f) {
+                        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
+                    } else {
+                        null
+                    },
                 modifier = Modifier.fillMaxSize(),
             )
         }

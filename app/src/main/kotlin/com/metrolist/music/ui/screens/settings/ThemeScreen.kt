@@ -1,7 +1,10 @@
 package com.metrolist.music.ui.screens.settings
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -47,8 +50,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -73,9 +78,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import coil3.compose.AsyncImage
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.music.R
+import com.metrolist.music.constants.BackgroundColorKey
+import com.metrolist.music.constants.BackgroundSaturationKey
+import com.metrolist.music.constants.CustomBackgroundUriKey
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.DynamicThemeKey
 import com.metrolist.music.constants.PureBlackKey
@@ -447,6 +456,147 @@ fun ThemeControls(
                             }
                         }
                     }
+                }
+            }
+
+            // Kustomisasi latar tambahan: warna solid, saturasi wallpaper,
+            // gambar kustom dari galeri. Urutan pakai di MainActivity:
+            // gambar kustom > warna solid > wallpaper di atas.
+            val (backgroundColorArgb, onBackgroundColorChange) =
+                rememberPreference(BackgroundColorKey, defaultValue = 0)
+            val (backgroundSaturation, onBackgroundSaturationChange) =
+                rememberPreference(BackgroundSaturationKey, defaultValue = 1f)
+            val (customBackgroundUri, onCustomBackgroundUriChange) =
+                rememberPreference(CustomBackgroundUriKey, defaultValue = "")
+            val backgroundContext = LocalContext.current
+            val backgroundPickerLauncher =
+                rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                    if (uri != null) {
+                        // Izin baca persisten supaya URI tetap bisa dibuka
+                        // setelah app ditutup/dibuka lagi.
+                        runCatching {
+                            backgroundContext.contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
+                        onCustomBackgroundUriChange(uri.toString())
+                    }
+                }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.background_solid_color),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Pilihan pertama: bawaan (tanpa warna solid).
+                    val defaultSelected = backgroundColorArgb == 0
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(
+                                    width = if (defaultSelected) 2.dp else 1.dp,
+                                    color =
+                                        if (defaultSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.White.copy(alpha = 0.22f)
+                                        },
+                                    shape = CircleShape,
+                                )
+                                .clickable { onBackgroundColorChange(0) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.background_color_default),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    listOf(
+                        0xFF0A1E46, // biru tua
+                        0xFF121417, // arang
+                        0xFF1E1033, // ungu tua
+                        0xFF33101D, // merah anggur
+                        0xFF0F2A1C, // hijau tua
+                    ).forEach { argb ->
+                        val selected = backgroundColorArgb == argb.toInt()
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color =
+                                            if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.White.copy(alpha = 0.22f)
+                                            },
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { onBackgroundColorChange(argb.toInt()) },
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.background_saturation),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Slider(
+                    value = backgroundSaturation,
+                    onValueChange = onBackgroundSaturationChange,
+                    valueRange = 0.5f..1.5f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.background_custom_image),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.background_custom_image_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (customBackgroundUri.isNotBlank()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            model = customBackgroundUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier =
+                                Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
+                        )
+                        TextButton(
+                            onClick = { onCustomBackgroundUriChange("") },
+                        ) {
+                            Text(stringResource(R.string.background_custom_image_remove))
+                        }
+                    }
+                }
+                TextButton(
+                    onClick = { backgroundPickerLauncher.launch("image/*") },
+                ) {
+                    Text(stringResource(R.string.background_custom_image))
                 }
             }
 

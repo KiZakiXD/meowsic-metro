@@ -8,6 +8,7 @@
 package com.metrolist.music.ui.player
 
 import android.content.res.Configuration
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -98,6 +99,8 @@ import com.metrolist.music.constants.PureBlackMiniPlayerKey
 import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
 import com.metrolist.music.constants.ThumbnailCornerRadius
+import com.metrolist.music.constants.UiMode
+import com.metrolist.music.constants.UiModeKey
 import com.metrolist.music.constants.UseNewMiniPlayerDesignKey
 import com.metrolist.music.db.entities.ArtistEntity
 import com.metrolist.music.listentogether.ListenTogetherManager
@@ -197,10 +200,26 @@ private fun NewMiniPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
 
     // Theme settings - these rarely change
-    val miniPlayerBackground by rememberEnumPreference(
+    val miniPlayerBackgroundPref by rememberEnumPreference(
         MiniPlayerBackgroundStyleKey,
         defaultValue = MiniPlayerBackgroundStyle.default,
     )
+    val (uiMode) = rememberEnumPreference(UiModeKey, defaultValue = UiMode.MEDIUM)
+    // Mode UI menimpa gaya latar mini player: HIGH selalu kaca (blur
+    // artwork; di bawah Android 12 blur tidak tersedia -> transparan),
+    // LITE selalu permukaan Material standar tanpa blur.
+    val miniPlayerBackground =
+        when (uiMode) {
+            UiMode.HIGH ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    MiniPlayerBackgroundStyle.BLUR
+                } else {
+                    MiniPlayerBackgroundStyle.TRANSPARENT
+                }
+
+            UiMode.LITE -> MiniPlayerBackgroundStyle.DEFAULT
+            UiMode.MEDIUM -> miniPlayerBackgroundPref
+        }
     val context = LocalContext.current
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     // Warna aksen artwork untuk ring progres (null = belum diekstrak).
