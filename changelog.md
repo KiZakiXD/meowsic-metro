@@ -1,3 +1,89 @@
+---v0.7.4
+# Kartu now playing, tiga mode tampilan, dan ListenBrainz
+- Home sekarang punya kartu now playing: lagu yang lagi diputer, equalizer
+  gerak ngikutin lagu, garis progres sama durasi. Lagi ga muter apa-apa,
+  kartunya ganti jadi maskot Meowsic.
+- Mode tampilan ada tiga: Lite (paling ringan, background sama efek kaca
+  mati), Medium (bawaan), High (full kaca liquid ala N'Zey Player,
+  miniplayer sama bar bawah melayang dan misah).
+- Background bisa diatur sendiri: ganti warna, atur saturasi, atau pake
+  foto dari galeri.
+- Mode bypass DSP: lagu diputer polos tanpa lewat efek aplikasi, plus
+  panel Audio Pipeline yang nampilin data asli sistem (format, bitrate,
+  efek aktif, perangkat output).
+- Info kualitas kecil di bawah judul lagu di player: format sama bitrate
+  yang lagi jalan, apa adanya dari sumbernya.
+- ListenBrainz: scrobble dari Pengaturan > Integrasi, bareng Last.fm.
+- Format unduhan bisa dipilih di Pengaturan > Penyimpanan: otomatis,
+  AAC/M4A, Opus/WebM, atau mode hemat.
+- Banner promosi di Home dibuang, chip Fav Kanz dihapus, sudut kartu
+  Pilihan Cepat lebih tumpul.
+- About: tambahan kartu owner N'Zey dengan tombol support QRIS (popup),
+  kartu Kanzz dibenerin tulisannya dan tombolnya jadi Support Dengan
+  Saweria; tombol Saweria di sheet profil dihapus.
+- Updater sekarang ngambil dari repo KiZakiXD/meowsic-metro.
+- Tulisan MEOWSIC di header Home ganti font pake Fredoka.
+- Changelog 0.6.6-0.7.3 dilengkapi (lihat di bawah).
+
+---v0.7.3
+# Equalizer preset dan font room
+- Equalizer: preset bawaan plus 10 slider band.
+- Font room di Pengaturan dengan pratinjau tiap font.
+- Relay bawaan Listen Together pindah ke TokoPtero, relay lama yang
+  tersimpan ikut pindah ke default baru.
+- Tier level Rhythm diganti nama jadi Groove.
+- Tombol Discord "Visit Meowsic" nunjuk ke meowsic.web.id.
+- Tombol X mini player disamakan dengan geser ke bawah; notifikasi yang
+  ditutup ga nongol lagi sampe lagu diputer lagi.
+
+---v0.7.2
+# Updater baru dan recap 2026
+- Cek update sekarang dari link.json meowsic.bond, pesannya pesan owner
+  (bukan changelog), ada menu Pembaruan di Pengaturan dan cek update
+  nyala secara bawaan.
+- Recap: slide lagu, artis, dan album pake background gambar 2026.
+- Lirik per kata yang kepotong timeout balik ke lirik per baris.
+- Relay bawaan pindah ke server Optiklink.
+
+---v0.7.1
+# Profil baru dan lirik
+- Dialog akun diganti jadi profile sheet berkelompok.
+- Terjemahan lirik: tombol Google Translate polos (eksklusif dengan
+  terjemahan AI), kartu error terjemahan hilang sendiri setelah 5 detik.
+- Romanisasi lirik Jepang: kamus Kuromoji diunduh pas dibutuhin, mati
+  secara bawaan.
+- Level: label khusus buat level ga valid, badge dan border disembunyiin;
+  batas level 2000 dan EXP hasil utak-atik direset ke 0.
+- Tombol notifikasi "tambah ke playlist" diganti tombol ulang.
+
+---v0.7.0
+# Menu cheat dan foto profil rahasia
+- Menu cheat rahasia di Pengaturan buat nambah EXP sendiri.
+- Foto profil rahasia Listen Together yang kebuka dari halaman About,
+  plus emoji profil baru dan avatar huruf awal.
+- Tier level Omniverse di 999+, gambar border baru buat Lv100.
+- Badge tier level tampil di sebelah nama di Listen Together dan chat.
+
+---v0.6.9
+# Perbaikan service dan retry
+- Service ga gampang dimatiin sistem: minta izin FOREGROUND_SERVICE di
+  Android 12+, pemutaran di background ga putus.
+- Retry pemutaran diperbaiki: toleransi geser posisi 5 detik.
+- Setiap percobaan retry tercatat di playback.log.
+- Baris kontrol UI player diseragamkan 56dp.
+
+---v0.6.7
+# Wallpaper pilihan dan ulang 1x
+- Pemilih wallpaper baru di Tema & Warna: biru, pink, merah, hitam polos;
+  wallpaper ga hilang pas tema diganti.
+- Tombol ulang tiga keadaan: mati, ulang terus, ulang 1x.
+- Antrean playlist berhenti di lagu terakhir.
+- Ikon putar/jeda di daftar dan mini player ngikutin kondisi pemutar
+  yang sebenernya.
+- Sampul pemutar penuh muncul seketika dari cache.
+- Tombol Support dengan Saweria pindah ke menu profil.
+- Rilis resmi ditandatangani release key (0.6.7, kode 199).
+
 ---v0.6.5
 # Tampilan baru dan perbaikan notifikasi
 - Latar Beranda memakai gambar gelombang biru statis (bukan animasi),
