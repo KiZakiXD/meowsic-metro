@@ -26,9 +26,12 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.SongItem
+import com.metrolist.innertubex.extraction.AudioQuality as InnerTubeXAudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.music.constants.AudioQuality
 import com.metrolist.music.constants.AudioQualityKey
+import com.metrolist.music.constants.DownloadFormat
+import com.metrolist.music.constants.DownloadFormatKey
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.db.entities.AlbumEntity
 import com.metrolist.music.db.entities.FormatEntity
@@ -80,6 +83,7 @@ constructor(
     private val TAG = "DownloadUtil"
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
+    private val downloadFormat by enumPreference(context, DownloadFormatKey, DownloadFormat.AUTO)
     private val songUrlCache = StreamUrlCache()
     private val streamHttpClient =
         OkHttpClient.Builder()
@@ -122,15 +126,12 @@ constructor(
 
             val playbackData = runBlocking(Dispatchers.IO) {
                 val song = database.songEntity(mediaId)
-                InnerTubeXPlayer.playerResponseForPlayback(
-                    mediaId,
-                    audioQuality = audioQuality,
-                    connectivityManager = connectivityManager,
+                resolveDownloadPlaybackData(
+                    mediaId = mediaId,
                     contentHints = ContentHints(
                         isExplicit = song?.explicit,
                         isUploaded = song?.isUploaded,
                     ),
-                    allowBoundedRange = false,
                 )
             }.getOrThrow()
             val format = playbackData.format
@@ -323,6 +324,62 @@ constructor(
     }
 
     fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
+
+    /**
+     * Memilih stream untuk unduhan sesuai preferensi [DownloadFormat].
+     *
+     * Pemilihan format sebenarnya terjadi di dalam library InnerTubeX lewat
+     * kualitas audionya: MP4 = AAC terbaik dalam wadah MP4, AUTO (library) =
+     * Opus/WebM terbaik lalu fallback ke format terbaik apa pun, LOW =
+     * bitrate terendah. Tidak ada transcoding di sini — format yang tersimpan
+     * selalu format asli stream yang dipilih, dan tercatat apa adanya di
+     * FormatEntity oleh pemanggil.
+     */
+    private suspend fun resolveDownloadPlaybackData(
+        mediaId: String,
+        contentHints: ContentHints,
+    ): Result<InnerTubeXPlayer.PlaybackData> {
+        suspend fun request(override: InnerTubeXAudioQuality?) =
+            InnerTubeXPlayer.playerResponseForPlayback(
+                mediaId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+                contentHints = contentHints,
+                allowBoundedRange = false,
+                audioQualityOverride = override,
+            )
+
+        return when (downloadFormat) {
+            // Perilaku lama persis: ikut kualitas audio streaming pengguna.
+            DownloadFormat.AUTO -> request(null)
+
+            // Library AUTO sudah "webm terbaik bila ada, kalau tidak terbaik
+            // dari yang tersedia", jadi hasilnya memang Opus/WebM bila
+            // ditawarkan untuk lagu ini.
+            DownloadFormat.OPUS_WEBM -> request(InnerTubeXAudioQuality.AUTO)
+
+            DownloadFormat.DATA_SAVER -> request(InnerTubeXAudioQuality.LOW)
+
+            DownloadFormat.AAC_M4A -> {
+                val aacResult = request(InnerTubeXAudioQuality.MP4)
+                val aacFormat = aacResult.getOrNull()?.format
+                if (aacFormat != null &&
+                    aacFormat.mimeType.substringBefore(";").trim().equals("audio/mp4", ignoreCase = true)
+                ) {
+                    aacResult
+                } else {
+                    // Lagu ini tidak menawarkan stream AAC/MP4 (pemilih
+                    // library mengembalikan null / format lain): jatuh ke
+                    // pemilihan bawaan supaya unduhan tetap jalan dengan
+                    // stream terbaik yang tersedia.
+                    Timber.tag(TAG).d(
+                        "No AAC/MP4 stream for $mediaId, falling back to default download format",
+                    )
+                    request(null)
+                }
+            }
+        }
+    }
 
     fun download(song: Song) = download(song.toMediaMetadata())
 

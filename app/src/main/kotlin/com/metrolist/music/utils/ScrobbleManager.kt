@@ -6,11 +6,13 @@
 package com.metrolist.music.utils
 
 import com.metrolist.lastfm.LastFM
+import com.metrolist.listenbrainz.ListenBrainz
 import com.metrolist.music.models.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.math.min
 
 class ScrobbleManager(
@@ -24,7 +26,11 @@ class ScrobbleManager(
     private var scrobbleTimerStartedAt: Long = 0L
     private var songStartedAt: Long = 0L
     private var songStarted = false
+    private var currentDurationMs: Long? = null
+    var useLastFM = true
+    var useListenBrainz = false
     var useNowPlaying = true
+    var useListenBrainzNowPlaying = false
 
     fun destroy() {
         scrobbleJob?.cancel()
@@ -32,14 +38,17 @@ class ScrobbleManager(
         scrobbleTimerStartedAt = 0L
         songStartedAt = 0L
         songStarted = false
+        currentDurationMs = null
     }
 
     fun onSongStart(metadata: MediaMetadata?, duration: Long? = null) {
         if (metadata == null) return
         songStartedAt = System.currentTimeMillis() / 1000
         songStarted = true
+        currentDurationMs = duration?.takeIf { it > 0 }
+            ?: metadata.duration.takeIf { it > 0 }?.toLong()?.times(1000)
         startScrobbleTimer(metadata, duration)
-        if (useNowPlaying) {
+        if ((useLastFM && useNowPlaying) || (useListenBrainz && useListenBrainzNowPlaying)) {
             updateNowPlaying(metadata)
         }
     }
@@ -107,25 +116,58 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(metadata: MediaMetadata) {
-        scope.launch {
-            LastFM.scrobble(
-                artist = metadata.artists.joinToString { it.name },
-                track = metadata.title,
-                duration = metadata.duration,
-                timestamp = songStartedAt,
-                album = metadata.album?.title,
-            )
+        val artist = metadata.artists.joinToString { it.name }
+        val album = metadata.album?.title
+        if (useLastFM) {
+            scope.launch {
+                LastFM.scrobble(
+                    artist = artist,
+                    track = metadata.title,
+                    duration = metadata.duration,
+                    timestamp = songStartedAt,
+                    album = album,
+                )
+            }
+        }
+        if (useListenBrainz) {
+            scope.launch {
+                ListenBrainz.scrobble(
+                    artist = artist,
+                    track = metadata.title,
+                    timestamp = songStartedAt,
+                    album = album,
+                    durationMs = currentDurationMs,
+                ).onFailure { exception ->
+                    Timber.tag("ListenBrainz").e(exception, "Failed to submit listen")
+                }
+            }
         }
     }
 
     private fun updateNowPlaying(metadata: MediaMetadata) {
-        scope.launch {
-            LastFM.updateNowPlaying(
-                artist = metadata.artists.joinToString { it.name },
-                track = metadata.title,
-                album = metadata.album?.title,
-                duration = metadata.duration
-            )
+        val artist = metadata.artists.joinToString { it.name }
+        val album = metadata.album?.title
+        if (useLastFM && useNowPlaying) {
+            scope.launch {
+                LastFM.updateNowPlaying(
+                    artist = artist,
+                    track = metadata.title,
+                    album = album,
+                    duration = metadata.duration
+                )
+            }
+        }
+        if (useListenBrainz && useListenBrainzNowPlaying) {
+            scope.launch {
+                ListenBrainz.updateNowPlaying(
+                    artist = artist,
+                    track = metadata.title,
+                    album = album,
+                    durationMs = currentDurationMs,
+                ).onFailure { exception ->
+                    Timber.tag("ListenBrainz").e(exception, "Failed to submit playing_now")
+                }
+            }
         }
     }
 

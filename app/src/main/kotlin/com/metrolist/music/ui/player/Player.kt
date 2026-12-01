@@ -139,7 +139,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
@@ -181,6 +183,8 @@ import com.metrolist.music.extensions.metadata
 import com.metrolist.music.extensions.togglePlayPause
 import com.metrolist.music.listentogether.RoomRole
 import com.metrolist.music.models.MediaMetadata
+import com.metrolist.music.playback.audioQualityLine
+import com.metrolist.music.playback.currentAudioFormat
 import com.metrolist.music.ui.component.BottomSheet
 import com.metrolist.music.ui.component.BottomSheetState
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
@@ -360,6 +364,41 @@ fun BottomSheetPlayer(
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
+
+    val activePlayer by playerConnection.service.playerFlow.collectAsState()
+    var playingAudioFormat by remember { mutableStateOf<Format?>(null) }
+
+    DisposableEffect(activePlayer, mediaMetadata?.id) {
+        val exoPlayer = activePlayer
+        playingAudioFormat = exoPlayer?.let { runCatching { it.currentAudioFormat() }.getOrNull() }
+        val formatListener =
+            exoPlayer?.let { player ->
+                object : Player.Listener {
+                    override fun onTracksChanged(tracks: Tracks) {
+                        playingAudioFormat = runCatching { player.currentAudioFormat() }.getOrNull()
+                    }
+
+                    override fun onMediaItemTransition(
+                        mediaItem: androidx.media3.common.MediaItem?,
+                        reason: Int,
+                    ) {
+                        playingAudioFormat = runCatching { player.currentAudioFormat() }.getOrNull()
+                    }
+
+                    override fun onPlaybackStateChanged(state: Int) {
+                        playingAudioFormat = runCatching { player.currentAudioFormat() }.getOrNull()
+                    }
+                }
+            }
+        if (exoPlayer != null && formatListener != null) {
+            exoPlayer.addListener(formatListener)
+        }
+        onDispose {
+            if (exoPlayer != null && formatListener != null) {
+                exoPlayer.removeListener(formatListener)
+            }
+        }
+    }
 
     // Lirik di-fetch otomatis begitu lagu dimulai (nggak perlu buka panel lirik
     // dulu). Sebelumnya efek ini ada di InlineLyricsView yang baru tersusun saat
@@ -1393,6 +1432,17 @@ fun BottomSheetPlayer(
                                 )
                             }
                         }
+                    }
+
+                    playingAudioFormat?.audioQualityLine()?.let { qualityLine ->
+                        Text(
+                            text = qualityLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextBackgroundColor.copy(alpha = 0.68f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                 }
 

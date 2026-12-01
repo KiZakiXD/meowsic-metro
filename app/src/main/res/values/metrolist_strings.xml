@@ -539,6 +539,32 @@
     <string name="audio_offload_description">Uses the hardware audio offload path for playback. Disabling this may increase battery usage, but can help if you experience issues with playback or audio post-processing</string>
     <string name="audio_offload_disabled_by_crossfade">Disabled because crossfade is active</string>
 
+    <!-- DSP bypass and audio pipeline -->
+    <string name="dsp_bypass">DSP bypass</string>
+    <string name="dsp_bypass_description">Bypass Meowsic\'s equalizer, loudness normalization, and silence processing. Crossfade is handled by the queue and keeps its own setting.</string>
+    <string name="audio_pipeline">Audio pipeline</string>
+    <string name="audio_pipeline_description">Current source, processing, and output information</string>
+    <string name="audio_pipeline_source_format">Source format</string>
+    <string name="audio_pipeline_source_bitrate">Source bitrate</string>
+    <string name="audio_pipeline_source_sample_rate">Source sample rate</string>
+    <string name="audio_pipeline_channels">Channels</string>
+    <string name="audio_pipeline_processing">App processing</string>
+    <string name="audio_pipeline_processing_bypass">Bypass (DSP off)</string>
+    <string name="audio_pipeline_processing_active">Active</string>
+    <string name="audio_pipeline_equalizer">Equalizer</string>
+    <string name="audio_pipeline_normalization">Normalization</string>
+    <string name="audio_pipeline_silence_processing">Silence processing</string>
+    <string name="audio_pipeline_crossfade">Crossfade</string>
+    <string name="audio_pipeline_crossfade_queue">%1$s (queue-based)</string>
+    <string name="audio_pipeline_output_device">Output device</string>
+    <string name="audio_pipeline_system_output_sample_rate">System output sample rate</string>
+    <string name="audio_pipeline_bluetooth_codec">Bluetooth codec</string>
+    <string name="audio_pipeline_bluetooth_codec_system">Controlled by system (LDAC/AAC/SBC per device settings)</string>
+    <string name="audio_pipeline_not_exposed">Not exposed by Android</string>
+    <string name="audio_pipeline_best_effort">best effort</string>
+    <string name="audio_pipeline_on">On</string>
+    <string name="audio_pipeline_off">Off</string>
+
     <!-- Varispeed -->
     <string name="speed">Playback Speed</string>
     <string name="varispeed">Enable varispeed</string>
@@ -566,6 +592,21 @@
     <string name="last_fm_send_likes">Sync Loved and Unloved</string>
     <string name="last_fm_send_likes_description">Love or unlove songs in Last.fm when you like or unlike them in Meowsic</string>
     <string name="logging_in">Logging in…</string>
+
+    <!-- ListenBrainz -->
+    <string name="listenbrainz_integration">ListenBrainz integration</string>
+    <string name="listenbrainz_token">ListenBrainz user token</string>
+    <string name="listenbrainz_token_saved">Token saved</string>
+    <string name="listenbrainz_token_not_set">No token saved</string>
+    <string name="listenbrainz_set_token">Set token</string>
+    <string name="listenbrainz_change_token">Change token</string>
+    <string name="listenbrainz_remove_token">Remove token</string>
+    <string name="listenbrainz_validate_and_save">Validate and save</string>
+    <string name="listenbrainz_validating">Validating token…</string>
+    <string name="listenbrainz_token_required">Please enter your ListenBrainz user token</string>
+    <string name="listenbrainz_token_invalid">The ListenBrainz token could not be validated. Check the token and your connection, then try again.</string>
+    <string name="listenbrainz_open">Open ListenBrainz</string>
+    <string name="listenbrainz_now_playing">Send Now Playing status</string>
 
     <string name="scrobbling_configuration">Scrobbling configuration</string>
     <string name="scrobble_min_track_duration">Scrobble songs longer than (seconds)</string>
@@ -903,6 +944,18 @@
     <string name="palette_navy">Navy</string>
     <string name="liquid_background">Liquid glass background</string>
     <string name="wallpaper">Wallpaper</string>
+    <string name="ui_mode">UI mode</string>
+    <string name="ui_mode_lite">Lite</string>
+    <string name="ui_mode_medium">Medium</string>
+    <string name="ui_mode_high">High</string>
+    <string name="background_solid_color">Background color</string>
+    <string name="background_saturation">Wallpaper saturation</string>
+    <string name="background_custom_image">Custom background image</string>
+    <string name="background_custom_image_desc">Pick an image from your gallery as the app background</string>
+    <string name="background_custom_image_remove">Remove custom image</string>
+    <string name="background_color_default">Default</string>
+    <string name="hero_now_playing">Now playing</string>
+    <string name="hero_nothing_playing">Nothing playing yet</string>
     <string name="support_with_saweria">Support dgn Saweria</string>
     <string name="liquid_background_desc">Slow-moving gradient wallpaper behind the app</string>
     <string name="palette_blue">Blue</string>

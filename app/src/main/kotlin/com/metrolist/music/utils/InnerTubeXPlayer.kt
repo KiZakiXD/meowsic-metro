@@ -60,6 +60,11 @@ object InnerTubeXPlayer {
         connectivityManager: ConnectivityManager,
         contentHints: ContentHints = ContentHints(),
         allowBoundedRange: Boolean = true,
+        // Bila diisi, kualitas audio library ini dipakai langsung dan
+        // [audioQuality] + status metered diabaikan. Dipakai jalur unduhan
+        // untuk menghormati preferensi format unduhan; pemutaran tidak
+        // pernah mengisinya.
+        audioQualityOverride: InnerTubeXAudioQuality? = null,
     ): Result<PlaybackData> =
         try {
             val hints =
@@ -80,7 +85,7 @@ object InnerTubeXPlayer {
                         videoId = videoId,
                         hints = hints,
                         excludedClients = excludedClients,
-                        audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                        audioQuality = audioQualityOverride ?: audioQuality.toInnerTubeX(connectivityManager),
                         clientPlaybackNonce = generateClientPlaybackNonce(),
                     ),
                 ) { "InnerTubeX returned no playable stream" }

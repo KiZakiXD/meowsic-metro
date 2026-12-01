@@ -1060,6 +1060,19 @@ val settingsSearchItemDefs: List<SettingsSearchItemDef> = listOf(
     ),
     SettingsSearchItemDef(
         route = "settings/storage",
+        itemId = "download_format",
+        groupAnchorId = "storage",
+        titleRes = R.string.download_format,
+        groupRes = R.string.storage,
+        choiceRes = listOf(
+            R.string.download_format_auto,
+            R.string.download_format_aac,
+            R.string.download_format_opus,
+            R.string.download_format_data_saver,
+        ),
+    ),
+    SettingsSearchItemDef(
+        route = "settings/storage",
         itemId = "clear_all_downloads",
         groupAnchorId = "storage",
         titleRes = R.string.clear_all_downloads,

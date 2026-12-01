@@ -22,6 +22,7 @@ class EqualizerService @Inject constructor() {
     private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
+    private var processingBypassed: Boolean = false
 
     companion object {
         private const val TAG = "EqualizerService"
@@ -35,6 +36,11 @@ class EqualizerService @Inject constructor() {
     fun addAudioProcessor(processor: CustomEqualizerAudioProcessor) {
         audioProcessors.add(processor)
         Timber.tag(TAG).d("Audio processor added. Total: ${audioProcessors.size}")
+
+        if (processingBypassed) {
+            processor.disable()
+            return
+        }
 
         // Apply pending profile if one was set before processor was available
         if (shouldDisable) {
@@ -55,11 +61,56 @@ class EqualizerService @Inject constructor() {
     }
 
     /**
+     * Gate every current and future EQ processor without discarding the
+     * selected profile. Clearing the gate reapplies that profile.
+     */
+    @OptIn(UnstableApi::class)
+    fun setProcessingBypassed(bypassed: Boolean) {
+        processingBypassed = bypassed
+        if (bypassed) {
+            audioProcessors.forEach { processor ->
+                try {
+                    processor.disable()
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e("Failed to bypass equalizer: ${e.message}")
+                }
+            }
+            return
+        }
+
+        if (shouldDisable || pendingProfile == null) {
+            audioProcessors.forEach { processor ->
+                try {
+                    processor.disable()
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e("Failed to disable equalizer: ${e.message}")
+                }
+            }
+        } else {
+            val profile = pendingProfile!!
+            audioProcessors.forEach { processor ->
+                try {
+                    applyProfileToProcessor(processor, profile)
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e("Failed to restore equalizer after bypass: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /**
      * Apply an EQ profile
      * If audio processor is not set, stores as pending profile
      */
     @OptIn(UnstableApi::class)
     fun applyProfile(profile: SavedEQProfile): Result<Unit> {
+        if (processingBypassed) {
+            pendingProfile = profile
+            shouldDisable = false
+            audioProcessors.forEach { it.disable() }
+            return Result.success(Unit)
+        }
+
         if (audioProcessors.isEmpty()) {
             Timber.tag(TAG)
                 .w("No audio processors set yet. Storing profile as pending: ${profile.name}")
@@ -132,7 +183,7 @@ class EqualizerService @Inject constructor() {
      */
     @OptIn(UnstableApi::class)
     fun isEnabled(): Boolean {
-        return audioProcessors.any { it.isEnabled() }
+        return !processingBypassed && audioProcessors.any { it.isEnabled() }
     }
 
     /**

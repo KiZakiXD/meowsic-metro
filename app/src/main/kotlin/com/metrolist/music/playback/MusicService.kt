@@ -109,6 +109,7 @@ import com.metrolist.music.constants.AudioNormalizationKey
 import com.metrolist.music.constants.AudioOffload
 import com.metrolist.music.constants.AudioQualityKey
 import com.metrolist.music.constants.AudioTrackPlaybackParamsKey
+import com.metrolist.music.constants.DspBypassKey
 import com.metrolist.music.constants.AutoDownloadOnLikeKey
 import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.AutoSkipNextOnErrorKey
@@ -137,11 +138,13 @@ import com.metrolist.music.discord.DiscordActivityBuilder
 import com.metrolist.music.discord.DiscordTemplateRenderer
 import com.metrolist.music.discord.PresenceStatus
 import com.metrolist.music.constants.EnableLastFMScrobblingKey
+import com.metrolist.music.constants.EnableListenBrainzScrobblingKey
 import com.metrolist.music.constants.EnableSongCacheKey
 import com.metrolist.music.constants.HideExplicitKey
 import com.metrolist.music.constants.HideVideoSongsKey
 import com.metrolist.music.constants.HistoryDuration
 import com.metrolist.music.constants.LastFMUseNowPlaying
+import com.metrolist.music.constants.ListenBrainzUseNowPlayingKey
 import com.metrolist.music.constants.MediaSessionConstants
 import com.metrolist.music.constants.MediaSessionConstants.CommandDismissPlayer
 import com.metrolist.music.constants.MediaSessionConstants.CommandToggleLike
@@ -392,6 +395,31 @@ class MusicService :
         player.volume = calculateEffectiveVolume()
     }
 
+    private fun applySilenceProcessingState() {
+        val effectiveSkipSilence = skipSilenceCached && !dspBypassEnabledCached
+        val effectiveInstantSkip = effectiveSkipSilence && skipSilenceInstantCached
+
+        instantSilenceSkipEnabled.value = effectiveInstantSkip
+
+        if (::player.isInitialized) {
+            player.skipSilenceEnabled = effectiveSkipSilence
+        }
+        secondaryPlayer?.skipSilenceEnabled = effectiveSkipSilence
+        fadingPlayer?.skipSilenceEnabled = effectiveSkipSilence
+
+        playerSilenceProcessors.values.forEach { processor ->
+            processor.instantModeEnabled = effectiveInstantSkip
+            if (!effectiveInstantSkip) {
+                processor.resetTracking()
+            }
+        }
+
+        if (!effectiveInstantSkip) {
+            silenceSkipJob?.cancel()
+            silenceSkipJob = null
+        }
+    }
+
     var sleepTimer: SleepTimer? = null
 
     @Inject
@@ -443,6 +471,19 @@ class MusicService :
 
     @Volatile
     private var loudnessLevelCached: LoudnessLevel = LoudnessLevel.BALANCED
+
+    @Volatile
+    private var dspBypassEnabledCached: Boolean = false
+
+    @Volatile
+    private var skipSilenceCached: Boolean = false
+
+    @Volatile
+    private var skipSilenceInstantCached: Boolean = false
+
+    /** Current DSP-bypass state, exposed for diagnostics that must match playback. */
+    val isDspBypassEnabled: Boolean
+        get() = dspBypassEnabledCached
 
     private var cachedNormalizationMediaId: String? = null
     private var cachedNormalizationGainMb: Int? = null
@@ -926,22 +967,9 @@ class MusicService :
             .map { (it[SkipSilenceKey] ?: false) to (it[SkipSilenceInstantKey] ?: false) }
             .distinctUntilChanged()
             .collectLatest(scope) { (skipSilence, instantSkip) ->
-                player.skipSilenceEnabled = skipSilence
-                secondaryPlayer?.skipSilenceEnabled = skipSilence
-
-                val enableInstant = skipSilence && instantSkip
-                instantSilenceSkipEnabled.value = enableInstant
-
-                playerSilenceProcessors.values.forEach { processor ->
-                    processor.instantModeEnabled = enableInstant
-                    if (!enableInstant) {
-                        processor.resetTracking()
-                    }
-                }
-
-                if (!enableInstant) {
-                    silenceSkipJob?.cancel()
-                }
+                skipSilenceCached = skipSilence
+                skipSilenceInstantCached = instantSkip
+                applySilenceProcessingState()
             }
 
         combine(
@@ -959,6 +987,16 @@ class MusicService :
             loudnessLevelCached = loudnessLevel
             setupAudioNormalization()
         }
+
+        dataStore.data
+            .map { it[DspBypassKey] ?: false }
+            .distinctUntilChanged()
+            .collectLatest(scope) { bypass ->
+                dspBypassEnabledCached = bypass
+                equalizerService.setProcessingBypassed(bypass)
+                applySilenceProcessingState()
+                setupAudioNormalization()
+            }
 
         combine(
             dataStore.data.map { it[AudioOffload] ?: false },
@@ -1129,11 +1167,16 @@ class MusicService :
         }
 
         dataStore.data
-            .map { it[EnableLastFMScrobblingKey] ?: false }
+            .map {
+                Pair(
+                    it[EnableLastFMScrobblingKey] ?: false,
+                    it[EnableListenBrainzScrobblingKey] ?: false,
+                )
+            }
             .debounce(300)
             .distinctUntilChanged()
-            .collect(scope) { enabled ->
-                if (enabled && scrobbleManager == null) {
+            .collect(scope) { (lastFmEnabled, listenBrainzEnabled) ->
+                if ((lastFmEnabled || listenBrainzEnabled) && scrobbleManager == null) {
                     val delayPercent = dataStore.get(ScrobbleDelayPercentKey, LastFM.DEFAULT_SCROBBLE_DELAY_PERCENT)
                     val minSongDuration =
                         dataStore.get(ScrobbleMinSongDurationKey, LastFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION)
@@ -1146,10 +1189,14 @@ class MusicService :
                             scrobbleDelaySeconds = delaySeconds,
                         )
                     scrobbleManager?.useNowPlaying = dataStore.get(LastFMUseNowPlaying, false)
-                } else if (!enabled && scrobbleManager != null) {
+                    scrobbleManager?.useListenBrainzNowPlaying =
+                        dataStore.get(ListenBrainzUseNowPlayingKey, false)
+                } else if (!lastFmEnabled && !listenBrainzEnabled && scrobbleManager != null) {
                     scrobbleManager?.destroy()
                     scrobbleManager = null
                 }
+                scrobbleManager?.useLastFM = lastFmEnabled
+                scrobbleManager?.useListenBrainz = listenBrainzEnabled
             }
 
         dataStore.data
@@ -1157,6 +1204,13 @@ class MusicService :
             .distinctUntilChanged()
             .collectLatest(scope) {
                 scrobbleManager?.useNowPlaying = it
+            }
+
+        dataStore.data
+            .map { it[ListenBrainzUseNowPlayingKey] ?: false }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                scrobbleManager?.useListenBrainzNowPlaying = it
             }
 
         dataStore.data
@@ -1330,13 +1384,15 @@ class MusicService :
         val useAudioTrackPlaybackParams = if (prefs != null) {
             val skipSilence = prefs[SkipSilenceKey] ?: false
             val instantSkip = prefs[SkipSilenceInstantKey] ?: false
-            silenceProcessor.instantModeEnabled = skipSilence && instantSkip
+            val dspBypass = prefs[DspBypassKey] ?: false
+            silenceProcessor.instantModeEnabled = skipSilence && instantSkip && !dspBypass
             prefs[AudioTrackPlaybackParamsKey] ?: true
         } else {
             runBlocking {
                 val skipSilence = dataStore.get(SkipSilenceKey, false)
                 val instantSkip = dataStore.get(SkipSilenceInstantKey, false)
-                silenceProcessor.instantModeEnabled = skipSilence && instantSkip
+                val dspBypass = dataStore.get(DspBypassKey, false)
+                silenceProcessor.instantModeEnabled = skipSilence && instantSkip && !dspBypass
                 dataStore.get(AudioTrackPlaybackParamsKey, true)
             }
         }
@@ -1382,14 +1438,14 @@ class MusicService :
             val offload = prefs[AudioOffload] ?: false
             val crossfade = prefs[CrossfadeEnabledKey] ?: false
             player.setOffloadEnabled(if (crossfade) false else offload)
-            player.skipSilenceEnabled = prefs[SkipSilenceKey] ?: false
+            player.skipSilenceEnabled = (prefs[SkipSilenceKey] ?: false) && !(prefs[DspBypassKey] ?: false)
         } else {
             player.apply {
                 runBlocking {
                     val offload = dataStore.get(AudioOffload, false)
                     val crossfade = dataStore.get(CrossfadeEnabledKey, false)
                     setOffloadEnabled(if (crossfade) false else offload)
-                    skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
+                    skipSilenceEnabled = dataStore.get(SkipSilenceKey, false) && !dataStore.get(DspBypassKey, false)
                 }
             }
         }
@@ -2313,9 +2369,13 @@ class MusicService :
         val prefs = startupPrefs!!
         normalizationEnabledCached = prefs[AudioNormalizationKey] ?: true
         loudnessLevelCached = prefs[LoudnessLevelKey].toEnum(LoudnessLevel.BALANCED)
+        dspBypassEnabledCached = prefs[DspBypassKey] ?: false
+        skipSilenceCached = prefs[SkipSilenceKey] ?: false
+        skipSilenceInstantCached = prefs[SkipSilenceInstantKey] ?: false
+        equalizerService.setProcessingBypassed(dspBypassEnabledCached)
 
         Timber.tag(TAG).d(
-            "Seeded loudness cache: normalization=$normalizationEnabledCached, level=$loudnessLevelCached"
+            "Seeded loudness cache: normalization=$normalizationEnabledCached, level=$loudnessLevelCached, dspBypass=$dspBypassEnabledCached"
         )
     }
 
@@ -2326,6 +2386,7 @@ class MusicService :
             val gain = cachedNormalizationGainMb
             if (cachedNormalizationMediaId == player.currentMediaItem?.mediaId &&
                 cachedNormalizationEnabled &&
+                !dspBypassEnabledCached &&
                 gain != null
             ) {
                 processor.setTargetGain(gain)
@@ -2347,7 +2408,7 @@ class MusicService :
         updateCache: Boolean,
     ) {
         val gain =
-            if (normalizationEnabledCached) {
+            if (normalizationEnabledCached && !dspBypassEnabledCached) {
                 normalizationGainMb(loudnessDb, perceptualLoudnessDb, loudnessLevelCached.targetLufs)
             } else {
                 null
@@ -2418,7 +2479,7 @@ class MusicService :
 
                 val normalizeAudio = normalizationEnabledCached
 
-                if (normalizeAudio && currentMediaId != null) {
+                if (normalizeAudio && !dspBypassEnabledCached && currentMediaId != null) {
                     val format = withContext(Dispatchers.IO) {
                         database.format(currentMediaId).first()
                     }
@@ -3588,7 +3649,7 @@ class MusicService :
     private var isSilenceSkipping = false
 
     private fun handleLongSilenceDetected() {
-        if (!instantSilenceSkipEnabled.value) return
+        if (dspBypassEnabledCached || !instantSilenceSkipEnabled.value) return
         if (silenceSkipJob?.isActive == true) return
 
         silenceSkipJob =

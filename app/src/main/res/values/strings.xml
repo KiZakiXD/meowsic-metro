@@ -284,6 +284,11 @@
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">High</string>
     <string name="audio_quality_low">Low</string>
+    <string name="download_format">Download format</string>
+    <string name="download_format_auto">Automatic</string>
+    <string name="download_format_aac">AAC / M4A when available</string>
+    <string name="download_format_opus">Opus / WebM when available</string>
+    <string name="download_format_data_saver">Data saver (lowest bitrate)</string>
     <string name="queue">Queue</string>
     <string name="persistent_queue">Persistent queue</string>
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>

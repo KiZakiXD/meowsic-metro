@@ -52,16 +52,20 @@ import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
+import com.metrolist.music.constants.DownloadFormat
+import com.metrolist.music.constants.DownloadFormatKey
 import com.metrolist.music.constants.EnableSongCacheKey
 import com.metrolist.music.constants.MaxImageCacheSizeKey
 import com.metrolist.music.constants.MaxSongCacheSizeKey
 import com.metrolist.music.extensions.tryOrNull
 import com.metrolist.music.ui.component.ActionPromptDialog
+import com.metrolist.music.ui.component.EnumDialog
 import com.metrolist.music.ui.component.IconButton
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import android.text.format.Formatter
 import com.metrolist.music.ui.utils.backToMain
+import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,7 +110,12 @@ fun StorageSettings(
         key = EnableSongCacheKey,
         defaultValue = true
     )
+    val (downloadFormat, onDownloadFormatChange) = rememberEnumPreference(
+        key = DownloadFormatKey,
+        defaultValue = DownloadFormat.AUTO
+    )
 
+    var showDownloadFormatDialog by remember { mutableStateOf(false) }
     var clearDownloads by remember { mutableStateOf(false) }
     var clearCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
@@ -178,6 +187,27 @@ fun StorageSettings(
             delay(500)
             downloadCacheSize = tryOrNull { downloadCache.cacheSpace } ?: 0
         }
+    }
+
+    if (showDownloadFormatDialog) {
+        EnumDialog(
+            onDismiss = { showDownloadFormatDialog = false },
+            onSelect = {
+                onDownloadFormatChange(it)
+                showDownloadFormatDialog = false
+            },
+            title = stringResource(R.string.download_format),
+            current = downloadFormat,
+            values = DownloadFormat.values().toList(),
+            valueText = {
+                when (it) {
+                    DownloadFormat.AUTO -> stringResource(R.string.download_format_auto)
+                    DownloadFormat.AAC_M4A -> stringResource(R.string.download_format_aac)
+                    DownloadFormat.OPUS_WEBM -> stringResource(R.string.download_format_opus)
+                    DownloadFormat.DATA_SAVER -> stringResource(R.string.download_format_data_saver)
+                }
+            }
+        )
     }
 
     if (clearDownloads) {
@@ -319,6 +349,25 @@ fun StorageSettings(
                         title = { Text(stringResource(R.string.downloaded_songs)) },
                         description = {
                             Text(text = Formatter.formatShortFileSize(context, downloadCacheSize))
+                        },
+                    ),
+                    Material3SettingsItem(
+                        anchorId = "download_format",
+                        isHighlighted = (highlightItemId == "download_format"),
+                        icon = painterResource(R.drawable.download),
+                        title = { Text(stringResource(R.string.download_format)) },
+                        description = {
+                            Text(
+                                text = when (downloadFormat) {
+                                    DownloadFormat.AUTO -> stringResource(R.string.download_format_auto)
+                                    DownloadFormat.AAC_M4A -> stringResource(R.string.download_format_aac)
+                                    DownloadFormat.OPUS_WEBM -> stringResource(R.string.download_format_opus)
+                                    DownloadFormat.DATA_SAVER -> stringResource(R.string.download_format_data_saver)
+                                }
+                            )
+                        },
+                        onClick = {
+                            showDownloadFormatDialog = true
                         },
                     ),
                     Material3SettingsItem(

@@ -23,6 +23,28 @@ val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
 val LiquidBackgroundKey = booleanPreferencesKey("liquidBackground")
 val WallpaperStyleKey = stringPreferencesKey("wallpaperStyle")
+
+val UiModeKey = stringPreferencesKey("uiMode")
+
+/**
+ * Mode tampilan aplikasi (dipilih di Pengaturan Penampilan):
+ * LITE = latar polos statis tanpa blur/kaca, MEDIUM = tampilan bawaan
+ * Meowsic saat ini, HIGH = liquid glass (permukaan kaca + sudut kartu besar).
+ */
+enum class UiMode {
+    LITE,
+    MEDIUM,
+    HIGH,
+}
+
+/** Warna latar solid (ARGB); 0 = tidak dipakai (ikut wallpaper/gambar kustom). */
+val BackgroundColorKey = intPreferencesKey("backgroundColor")
+
+/** Saturasi gambar wallpaper liquid, 0.5f..1.5f; 1f = bawaan. */
+val BackgroundSaturationKey = floatPreferencesKey("backgroundSaturation")
+
+/** URI gambar latar kustom dari galeri; "" = tidak dipakai. */
+val CustomBackgroundUriKey = stringPreferencesKey("customBackgroundUri")
 val ActiveFontIdKey = stringPreferencesKey("activeFontId")
 val CustomFontFileKey = stringPreferencesKey("customFontFile")
 val CustomFontNameKey = stringPreferencesKey("customFontName")
@@ -128,8 +150,24 @@ enum class AudioQuality {
     HIGH,
 }
 
+val DownloadFormatKey = stringPreferencesKey("downloadFormat")
+
+/**
+ * Preferensi format untuk unduhan baru. Ini hanya preferensi pemilihan
+ * stream asli dari server — bukan konversi/transcoding. Bila format yang
+ * diminta tidak ditawarkan untuk sebuah lagu, stream terbaik yang tersedia
+ * yang dipakai (lihat DownloadUtil).
+ */
+enum class DownloadFormat {
+    AUTO,
+    AAC_M4A,
+    OPUS_WEBM,
+    DATA_SAVER,
+}
+
 val AudioOffload = booleanPreferencesKey("enableOffload")
 val AudioTrackPlaybackParamsKey = booleanPreferencesKey("audioTrackPlaybackParams")
+val DspBypassKey = booleanPreferencesKey("dspBypass")
 
 val VarispeedKey = booleanPreferencesKey("varispeed")
 
@@ -243,6 +281,11 @@ val EnableLastFMScrobblingKey = booleanPreferencesKey("lastfmScrobblingEnable")
 val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
 
 val LastFMUseSendLikes = booleanPreferencesKey("lastfmUseSendLikes")
+
+val ListenBrainzTokenKey = stringPreferencesKey("listenBrainzToken")
+val ListenBrainzUsernameKey = stringPreferencesKey("listenBrainzUsername")
+val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenBrainzScrobblingEnable")
+val ListenBrainzUseNowPlayingKey = booleanPreferencesKey("listenBrainzUseNowPlaying")
 
 val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")
 val ScrobbleMinSongDurationKey = intPreferencesKey("scrobbleMinSongDuration")

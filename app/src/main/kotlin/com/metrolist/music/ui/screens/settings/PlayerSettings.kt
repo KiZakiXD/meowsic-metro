@@ -47,6 +47,7 @@ import com.metrolist.music.constants.AutoDownloadOnLikeKey
 import com.metrolist.music.constants.CrossfadeDurationKey
 import com.metrolist.music.constants.CrossfadeEnabledKey
 import com.metrolist.music.constants.CrossfadeGaplessKey
+import com.metrolist.music.constants.DspBypassKey
 import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.AutoSkipNextOnErrorKey
@@ -135,6 +136,11 @@ fun PlayerSettings(
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(
         AudioNormalizationKey,
         defaultValue = true
+    )
+
+    val (dspBypass, onDspBypassChange) = rememberPreference(
+        DspBypassKey,
+        defaultValue = false
     )
 
     val (loudnessLevel, onLoudnessLevelChange) = rememberEnumPreference(
@@ -238,6 +244,20 @@ fun PlayerSettings(
 
     var showLoudnessLevelDialog by remember {
         mutableStateOf(false)
+    }
+
+    var showAudioPipelineDialog by remember {
+        mutableStateOf(false)
+    }
+
+    if (showAudioPipelineDialog) {
+        AudioPipelineDialog(
+            onDismiss = { showAudioPipelineDialog = false },
+            dspBypass = dspBypass,
+            normalizationEnabled = audioNormalization,
+            crossfadeEnabled = crossfadeEnabled,
+            skipSilenceEnabled = skipSilence,
+        )
     }
 
     if (showAudioQualityDialog) {
@@ -475,6 +495,37 @@ fun PlayerSettings(
                         onClick = { showLoudnessLevelDialog = true }
                     ))
                 }
+                add(Material3SettingsItem(
+                    anchorId = "dsp_bypass",
+                    isHighlighted = (highlightItemId == "dsp_bypass"),
+                    icon = painterResource(R.drawable.graphic_eq),
+                    title = { Text(stringResource(R.string.dsp_bypass)) },
+                    description = { Text(stringResource(R.string.dsp_bypass_description)) },
+                    trailingContent = {
+                        Switch(
+                            checked = dspBypass,
+                            onCheckedChange = onDspBypassChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (dspBypass) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onDspBypassChange(!dspBypass) }
+                ))
+                add(Material3SettingsItem(
+                    anchorId = "audio_pipeline",
+                    isHighlighted = (highlightItemId == "audio_pipeline"),
+                    icon = painterResource(R.drawable.info),
+                    title = { Text(stringResource(R.string.audio_pipeline)) },
+                    description = { Text(stringResource(R.string.audio_pipeline_description)) },
+                    onClick = { showAudioPipelineDialog = true }
+                ))
                 add(Material3SettingsItem(
                     anchorId = "audio_offload",
                     isHighlighted = (highlightItemId == "audio_offload"),
